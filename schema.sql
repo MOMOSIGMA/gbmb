@@ -19,6 +19,7 @@ create table if not exists public.gbmb_motos (
   prix            numeric not null default 0,
   date_achat      date,
   tarif_jour      numeric not null default 0,
+  attendu_mois    numeric not null default 0,
   type            text not null default 'location' check (type in ('location','cession')),
   montant_cession numeric not null default 0,
   statut          text not null default 'active' check (statut in ('active','panne','arretee','vendue')),

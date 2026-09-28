@@ -319,16 +319,19 @@ function reopenSheet(){
 
 /* ---------- calculs ---------- */
 function motoStats(m){
-  let enc=0,vers=0,frais=0;
-  for(const x of S.mvts){if(x.moto_id!==m.id)continue;const v=num(x.montant);if(x.sens==="in"){enc+=v;if(x.categorie==="Versement chauffeur")vers+=v}else if(x.categorie!=="Achat moto")frais+=v}
+  let enc=0,vers=0,frais=0,versMois=0;const mk=monthKey(todayStr());
+  for(const x of S.mvts){
+    if(x.moto_id!==m.id)continue;const v=num(x.montant);
+    if(x.sens==="in"){enc+=v;if(x.categorie==="Versement chauffeur"){vers+=v;if(monthKey(x.date)===mk)versMois+=v}}
+    else if(x.categorie!=="Achat moto")frais+=v;
+  }
   const prix=num(m.prix),tarif=num(m.tarif_jour),net=enc-frais,amorti=prix>0?net/prix:0;
   const jm=num(S.config.joursMois)||26;
-  const attendu=Math.floor(daysSince(m.date_achat)*jm/30)*tarif;
-  const retard=(m.type!=="cession"&&m.statut==="active")?Math.max(0,attendu-vers):0;
+  const attenduMois=num(m.attendu_mois)||0;
   const resteCession=m.type==="cession"?Math.max(0,num(m.montant_cession)-vers):null;
-  const parMois=tarif*jm;
+  const parMois=attenduMois>0?attenduMois:tarif*jm;
   const moisRestants=amorti<1&&parMois>0?Math.ceil((prix-net)/parMois):0;
-  return {enc,vers,frais,net,amorti,retard,resteCession,moisRestants};
+  return {enc,vers,frais,net,amorti,versMois,attenduMois,resteCession,moisRestants};
 }
 function globalStats(){
   let cash=0;for(const x of S.mvts)cash+=(x.sens==="in"?1:-1)*num(x.montant);
@@ -364,7 +367,7 @@ function render(){
 function rAccueil(){
   const g=globalStats(),obj=num(S.config.objectif)||1;
   const p=Math.max(0,Math.min(1,g.patrimoine/obj)),left=Math.min(Math.max(p*100,5),88);
-  const motosHtml=S.motos.filter(m=>m.statut!=="vendue").map(m=>{const s=motoStats(m);return `<div class="mv static"><span>${esc(m.nom)}<small>${s.amorti>=1?"Remboursée":"Remboursée à "+Math.round(s.amorti*100)+" %"}${s.retard>0?' · <span class="neg">retard '+F(s.retard)+"</span>":""}</small></span><span class="amt ${s.net>=0?"pos":"neg"}">${F(s.net)}</span></div>`}).join("");
+  const motosHtml=S.motos.filter(m=>m.statut!=="vendue").map(m=>{const s=motoStats(m);return `<div class="mv static"><span>${esc(m.nom)}<small>${s.amorti>=1?"Remboursée":"Remboursée à "+Math.round(s.amorti*100)+" %"}</small></span><span class="amt ${s.net>=0?"pos":"neg"}">${F(s.net)}</span></div>`}).join("");
   const proj=Object.entries(g.parProjet).map(([k,v])=>`<div class="mv static"><span>${esc(k)}</span><span class="amt ${v>=0?"pos":"neg"}">${v>=0?"+":""}${F(v)}</span></div>`).join("");
   main.innerHTML=`
   <section class="panel" aria-label="Objectif">
@@ -396,19 +399,19 @@ function rMotos(){
       <div class="bar"><i class="${pc>=100?"full":""}" style="width:${pc}%"></i></div>
       <div class="kv"><span>Remboursée <b>${Math.round(s.amorti*100)} %</b></span><span>Encaissé <b>${F(s.enc)}</b></span><span>Frais <b>${F(s.frais)}</b></span>
       ${s.moisRestants>0?`<span>Encore ≈ <b>${s.moisRestants} mois</b></span>`:""}
-      ${s.retard>0?`<span class="neg">Retard estimé <b class="neg">${F(s.retard)}</b></span>`:""}
+      ${s.attenduMois>0?`<span>Attendu <b>${F(s.attenduMois)}/mois</b> · versé ce mois <b>${F(s.versMois)}</b></span>`:""}
       ${s.resteCession!==null?`<span>Reste à payer par le chauffeur <b>${F(s.resteCession)}</b></span>`:""}</div>
       ${thumbsHtml("moto",m.id,"photo")}
       ${thumbsHtml("moto",m.id,"papier")}
       <div class="trace">${traceHtml(m)}</div>
       <div class="row-actions">
-        ${m.statut==="active"?`<button class="btn yellow small" data-act="versement" data-id="${m.id}">+ Versement du jour (${F(m.tarif_jour)})</button>`:""}
+        ${m.statut==="active"?`<button class="btn yellow small" data-act="versement" data-id="${m.id}">+ Versement (${F(m.tarif_jour)})</button>`:""}
         <button class="btn small" data-act="mvMoto" data-id="${m.id}">Autre mouvement</button>
         <button class="btn small" data-act="editMoto" data-id="${m.id}">Modifier</button>
       </div></article>`}).join("");
   main.innerHTML=`<div class="monthnav"><h2 style="margin:10px 0">Motos</h2><button class="btn primary small" data-act="newMoto">Ajouter une moto</button></div>
   <div class="list">${cards||'<div class="panel empty">Ajoutez votre première moto pour suivre son remboursement et les versements du chauffeur.</div>'}</div>
-  <p class="note">Le retard estimé compare les versements enregistrés à ${num(S.config.joursMois)} jours de travail par mois depuis la date d’achat.</p>`;
+  <p class="note">« Attendu par mois » est ce que vous avez convenu avec le chauffeur (peu importe le rythme). Laisse 0 si le rythme est libre.</p>`;
 }
 
 function rJournal(){
@@ -428,8 +431,8 @@ function rJournal(){
 }
 
 /* ---------- historique ---------- */
-const LABELS={nom:"Nom",chauffeur:"Chauffeur",prix:"Prix",date_achat:"Date d’achat",tarif_jour:"Versement/jour",type:"Formule",montant_cession:"Total cession",statut:"État",notes:"Notes",sens:"Sens",montant:"Montant",date:"Date",categorie:"Catégorie",projet:"Projet",moto_id:"Moto",note:"Note",data:"Réglages"};
-const MONEY=new Set(["prix","tarif_jour","montant_cession","montant"]);
+const LABELS={nom:"Nom",chauffeur:"Chauffeur",prix:"Prix",date_achat:"Date d’achat",tarif_jour:"Versement habituel",attendu_mois:"Attendu/mois",type:"Formule",montant_cession:"Total cession",statut:"État",notes:"Notes",sens:"Sens",montant:"Montant",date:"Date",categorie:"Catégorie",projet:"Projet",moto_id:"Moto",note:"Note",data:"Réglages"};
+const MONEY=new Set(["prix","tarif_jour","attendu_mois","montant_cession","montant"]);
 function fmtVal(k,v){
   if(v===null||v===undefined||v==="")return "vide";
   if(MONEY.has(k))return F(v);
@@ -576,7 +579,8 @@ function motoForm(m){
     <label class="f">Chauffeur<input id="oCh" value="${esc(m.chauffeur||"")}"></label>
     <label class="f">Prix d’achat (F)<input id="oPrix" inputmode="numeric" value="${esc(m.prix??c.prixMoto)}"></label>
     <label class="f">Date d’achat<input id="oDate" type="date" value="${esc(m.date_achat||todayStr())}"></label>
-    <label class="f">Versement / jour (F)<input id="oTarif" inputmode="numeric" value="${esc(m.tarif_jour??c.tarifJour)}"></label>
+    <label class="f">Versement habituel (F)<input id="oTarif" inputmode="numeric" value="${esc(m.tarif_jour??c.tarifJour)}"></label>
+    <label class="f">Attendu par mois (F)<input id="oAttendu" inputmode="numeric" value="${esc(m.attendu_mois||0)}"></label>
     <label class="f">Formule<select id="oType"><option value="location" ${m.type!=="cession"?"selected":""}>Location</option><option value="cession" ${m.type==="cession"?"selected":""}>Cession (le chauffeur rachète)</option></select></label>
     <label class="f">Total cession (F)<input id="oCess" inputmode="numeric" value="${esc(m.montant_cession||"")}" placeholder="Si cession"></label>
     <label class="f">État<select id="oStat">${Object.entries(STATUTS).map(([k,v])=>`<option value="${k}" ${(m.statut||"active")===k?"selected":""}>${v}</option>`).join("")}</select></label>
@@ -612,16 +616,15 @@ const A={
     btn.disabled=false;
   },
   delMv:async d=>{if(!confirm("Supprimer ce mouvement ? La suppression restera visible dans l’historique."))return;if(await write("mouvements","delete",null,d.id)){closeSheet();toast("Mouvement supprimé")}},
-  versement:async(d,btn)=>{
-    const m=S.motos.find(x=>x.id===d.id);if(!m)return;btn.disabled=true;
-    const ok=await write("mouvements","insert",{sens:"in",montant:num(m.tarif_jour),date:todayStr(),categorie:"Versement chauffeur",projet:firstProjet(),moto_id:m.id,note:m.chauffeur||null});
-    btn.disabled=false;if(ok)toast("Versement ajouté pour "+m.nom);
+  versement:d=>{
+    const m=S.motos.find(x=>x.id===d.id);if(!m)return;
+    mvForm({sens:"in",categorie:"Versement chauffeur",montant:num(m.tarif_jour)||"",projet:firstProjet(),moto_id:m.id,note:m.chauffeur||null});
   },
   newMoto:()=>motoForm({}),
   editMoto:d=>{const m=S.motos.find(x=>x.id===d.id);if(m)motoForm(m)},
   saveMoto:async(d,btn)=>{
     const g=id=>$("#"+id);const nom=g("oNom").value.trim();if(!nom){toast("Donne un nom à la moto.");return}
-    const row={nom,chauffeur:g("oCh").value.trim()||null,prix:num(g("oPrix").value),date_achat:g("oDate").value||todayStr(),tarif_jour:num(g("oTarif").value),type:g("oType").value,montant_cession:num(g("oCess").value),statut:g("oStat").value,notes:g("oNotes").value.trim()||null};
+    const row={nom,chauffeur:g("oCh").value.trim()||null,prix:num(g("oPrix").value),date_achat:g("oDate").value||todayStr(),tarif_jour:num(g("oTarif").value),attendu_mois:num(g("oAttendu").value),type:g("oType").value,montant_cession:num(g("oCess").value),statut:g("oStat").value,notes:g("oNotes").value.trim()||null};
     btn.disabled=true;
     if(d.id){const ok=await write("motos","update",row,d.id);
       if(ok){await uploadFichiers("oPhoto","moto",d.id,"photo");await uploadFichiers("oPapiers","moto",d.id,"papier");render();closeSheet();toast("Moto enregistrée")}
