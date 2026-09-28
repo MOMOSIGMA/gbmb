@@ -155,7 +155,21 @@ tr.hit td{background:rgba(245,184,0,.18)}
       <label class="f wide">Mot de passe<input id="lPass" type="password" autocomplete="current-password"></label>
     </div>
     <div class="row-actions"><button class="btn primary" id="lBtn" style="width:100%">Se connecter</button></div>
+    <button class="btn" id="lForgot" style="width:100%;margin-top:8px">Mot de passe oublié ?</button>
     <div class="error" id="lErr" role="alert"></div>
+  </div>
+</section>
+
+<section id="setPassView" class="login" hidden>
+  <h1>Choisis ton mot de passe</h1>
+  <div class="panel">
+    <p class="muted" style="margin-top:0">Bienvenue ! Crée le mot de passe de ton compte. Toi seule le connais.</p>
+    <div class="fields">
+      <label class="f wide">Nouveau mot de passe<input id="spPass" type="password" autocomplete="new-password"></label>
+      <label class="f wide">Confirme le mot de passe<input id="spPass2" type="password" autocomplete="new-password"></label>
+    </div>
+    <div class="row-actions"><button class="btn primary" id="spBtn" style="width:100%">Enregistrer et entrer</button></div>
+    <div class="error" id="spErr" role="alert"></div>
   </div>
 </section>
 
@@ -166,7 +180,7 @@ tr.hit td{background:rgba(245,184,0,.18)}
 
 <section id="noMemberView" class="login" hidden>
   <h1>Accès non autorisé</h1>
-  <div class="panel"><p style="margin-top:0">Ce compte est bien connecté mais n’est pas encore ajouté comme membre (table <b>profiles</b>). Voir l’étape 4 de LISEZMOI.md.</p>
+  <div class="panel"><p style="margin-top:0">Ce compte est bien connecté mais n’est pas encore ajouté comme membre (table <b>gbmb_profiles</b>). Voir l’étape 4 de LISEZMOI.md.</p>
   <div class="row-actions"><button class="btn" data-act="logout">Se déconnecter</button></div></div>
 </section>
 
@@ -219,11 +233,13 @@ const num=v=>{const n=parseFloat(String(v??"").replace(/\s/g,"").replace(",","."
 const nomDe=id=>id?(S.profiles[id]||"Membre retiré"):"Système";
 function toast(msg){const t=document.createElement("div");t.className="toast";t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2800)}
 let journalMois=monthKey(todayStr());
-function show(view){["loginView","setupView","noMemberView","appView"].forEach(v=>$("#"+v).hidden=v!==view)}
+function show(view){["loginView","setupView","noMemberView","setPassView","appView"].forEach(v=>$("#"+v).hidden=v!==view)}
 
 /* ---------- Supabase ---------- */
 const CFG=window.FLOTTE_CONFIG||{};
 if(!window.supabase||!CFG.supabaseUrl||CFG.supabaseUrl.includes("XXXX")||!CFG.supabaseKey||CFG.supabaseKey.includes("COLLE")){show("setupView");return}
+// Lien d'invitation ou de réinitialisation : la personne définit son mot de passe elle-même
+const authAction=((location.hash+location.search).match(/type=(invite|recovery|signup)/)||[])[1];
 sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey);
 
 async function fetchAll(table,order,asc){
@@ -652,7 +668,34 @@ async function login(){
 }
 $("#lBtn").addEventListener("click",login);
 $("#lPass").addEventListener("keydown",e=>{if(e.key==="Enter")login()});
-sb.auth.getSession().then(({data})=>{if(data.session)startApp(data.session);else show("loginView")});
+
+async function forgot(){
+  const email=$("#lEmail").value.trim();$("#lErr").textContent="";
+  if(!email){$("#lErr").textContent="Écris ton e-mail au-dessus, puis reclique.";return}
+  const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+  $("#lErr").textContent=error?("Erreur : "+error.message):"Regarde tes e-mails pour choisir un nouveau mot de passe.";
+}
+$("#lForgot").addEventListener("click",forgot);
+
+async function definirMdp(){
+  const p=$("#spPass").value,p2=$("#spPass2").value;$("#spErr").textContent="";
+  if(p.length<6){$("#spErr").textContent="Le mot de passe doit faire au moins 6 caractères.";return}
+  if(p!==p2){$("#spErr").textContent="Les deux mots de passe ne correspondent pas.";return}
+  const btn=$("#spBtn");btn.disabled=true;
+  const {error}=await sb.auth.updateUser({password:p});
+  btn.disabled=false;
+  if(error){$("#spErr").textContent="Erreur : "+error.message;return}
+  history.replaceState(null,"",location.pathname); // nettoie le lien d'invitation
+  const {data}=await sb.auth.getSession();
+  if(data.session)startApp(data.session);else show("loginView");
+}
+$("#spBtn").addEventListener("click",definirMdp);
+$("#spPass2").addEventListener("keydown",e=>{if(e.key==="Enter")definirMdp()});
+
+sb.auth.getSession().then(({data})=>{
+  if(authAction){show("setPassView");return}
+  if(data.session)startApp(data.session);else show("loginView");
+});
 })();
 </script>
 <script>if("serviceWorker" in navigator){addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}</script>
