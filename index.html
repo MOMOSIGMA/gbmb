@@ -372,7 +372,8 @@ function rAccueil(){
   main.innerHTML=`
   <section class="panel" aria-label="Objectif">
     <div class="muted">Patrimoine actuel</div>
-    <div class="big">${F(g.patrimoine)}</div>
+    <div class="big ${g.patrimoine<0?"neg":""}">${F(g.patrimoine)}</div>
+    <div class="muted" style="font-size:.88rem;margin-top:2px">Caisse ${F(g.cash)} + valeur revente motos ${F(g.valeurMotos)}</div>
     <div class="road" role="img" aria-label="${Math.round(p*100)} % de l'objectif atteint">
       <div class="done" style="width:${p*100}%"></div><span class="rider" style="left:${left}%">🛵</span><span class="flag">🏁</span>
     </div>
@@ -416,7 +417,9 @@ function rMotos(){
 
 function rJournal(){
   const list=S.mvts.filter(x=>monthKey(x.date)===journalMois).sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.created_at||"").localeCompare(a.created_at||""));
-  let inM=0,outM=0;list.forEach(x=>{x.sens==="in"?inM+=num(x.montant):outM+=num(x.montant)});
+  let inM=0,outM=0;const inCat={},outCat={};
+  list.forEach(x=>{const v=num(x.montant);if(x.sens==="in"){inM+=v;inCat[x.categorie]=(inCat[x.categorie]||0)+v}else{outM+=v;outCat[x.categorie]=(outCat[x.categorie]||0)+v}});
+  const catRows=(o,cls)=>Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="mv static"><span>${esc(k)}</span><span class="amt ${cls}">${F(v)}</span></div>`).join("");
   const motoNom=id=>(S.motos.find(m=>m.id===id)||{}).nom;
   let html="",last="";
   for(const x of list){
@@ -427,7 +430,13 @@ function rJournal(){
   }
   main.innerHTML=`<div class="monthnav"><button class="btn small" data-act="mois" data-d="-1" aria-label="Mois précédent">‹</button><strong>${esc(monthLabel(journalMois))}</strong><button class="btn small" data-act="mois" data-d="1" aria-label="Mois suivant">›</button></div>
   <div class="grid3" style="margin-top:0"><div class="stat"><span>Entrées</span><b class="pos">${F(inM)}</b></div><div class="stat"><span>Sorties</span><b class="neg">${F(outM)}</b></div><div class="stat"><span>Net</span><b class="${inM-outM>=0?"pos":"neg"}">${F(inM-outM)}</b></div></div>
-  <div class="panel" style="margin-top:14px;padding-top:4px">${html||'<div class="empty">Aucun mouvement ce mois-ci. Utilisez « + Mouvement » pour noter une entrée ou une dépense.</div>'}</div>`;
+  <h2 style="margin:18px 0 8px">Par catégorie</h2>
+  <div class="panel">
+    <div class="muted" style="margin-bottom:4px">Encaissé</div>${catRows(inCat,"pos")||'<div class="empty" style="padding:8px 0">Aucune entrée ce mois-ci.</div>'}
+    <div class="muted" style="margin:12px 0 4px">Dépenses</div>${catRows(outCat,"neg")||'<div class="empty" style="padding:8px 0">Aucune dépense ce mois-ci.</div>'}
+  </div>
+  <h2 style="margin:18px 0 8px">Détail</h2>
+  <div class="panel" style="padding-top:4px">${html||'<div class="empty">Aucun mouvement ce mois-ci. Utilisez « + Mouvement » pour noter une entrée ou une dépense.</div>'}</div>`;
 }
 
 /* ---------- historique ---------- */
