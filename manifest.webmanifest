@@ -1,6 +1,6 @@
 {
-  "name": "Notre flotte",
-  "short_name": "Flotte",
+  "name": "GM",
+  "short_name": "GM",
   "description": "Suivi de la flotte de motos : versements, dépenses, objectifs et historique.",
   "start_url": "./",
   "scope": "./",

@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Notre flotte">
+<meta name="apple-mobile-web-app-title" content="GM">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
@@ -240,7 +240,7 @@ const CFG=window.FLOTTE_CONFIG||{};
 if(!window.supabase||!CFG.supabaseUrl||CFG.supabaseUrl.includes("XXXX")||!CFG.supabaseKey||CFG.supabaseKey.includes("COLLE")){show("setupView");return}
 // Lien d'invitation ou de réinitialisation : la personne définit son mot de passe elle-même
 const authAction=((location.hash+location.search).match(/type=(invite|recovery|signup)/)||[])[1];
-sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey);
+sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:"gbmb-auth"}});
 
 async function fetchAll(table,order,asc){
   const out=[];const step=1000;
