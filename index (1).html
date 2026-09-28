@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1F4FA3">
+<title>Notre flotte</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛵</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F2F4F9; --surface:#FFFFFF; --ink:#15203A; --muted:#5A6680; --line:#DAE0EC;
+  --blue:#1F4FA3; --blue-soft:#E2E9F7; --yellow:#F5B800; --asphalt:#283042;
+  --pos:#15784A; --neg:#BE3328; --on-blue:#FFFFFF;
+  --display:"Bricolage Grotesque","Trebuchet MS",system-ui,sans-serif;
+  --body:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0D1424; --surface:#162037; --ink:#E8ECF5; --muted:#9BA7C1; --line:#2A3654;
+    --blue:#86A9EE; --blue-soft:#1D2B4B; --asphalt:#0A0F1B; --pos:#4FC98C; --neg:#F07D71; --on-blue:#0D1424;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0D1424; --surface:#162037; --ink:#E8ECF5; --muted:#9BA7C1; --line:#2A3654;
+  --blue:#86A9EE; --blue-soft:#1D2B4B; --asphalt:#0A0F1B; --pos:#4FC98C; --neg:#F07D71; --on-blue:#0D1424;
+  color-scheme:dark;
+}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+[hidden]{display:none!important}
+header{max-width:720px;margin:0 auto;padding:18px 18px 4px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-family:var(--display);font-weight:800;font-size:1.6rem;margin:0;letter-spacing:-.01em}
+h2{font-family:var(--display);font-weight:600;font-size:1.15rem;margin:28px 0 10px}
+.who{display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--muted)}
+.iconbtn{border:1px solid var(--line);background:var(--surface);border-radius:99px;width:38px;height:38px;font-size:1.05rem}
+main{max-width:720px;margin:0 auto;padding:4px 18px 170px}
+.muted{color:var(--muted)}
+.pos{color:var(--pos)} .neg{color:var(--neg)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+.big{font-family:var(--display);font-weight:800;font-size:clamp(2rem,9vw,2.8rem);line-height:1.05;letter-spacing:-.02em}
+.road{position:relative;height:58px;background:var(--asphalt);border-radius:10px;margin:16px 0 6px;overflow:hidden}
+.road .done{position:absolute;left:0;top:0;bottom:0;background:rgba(245,184,0,.22)}
+.road::after{content:"";position:absolute;left:10px;right:40px;top:50%;height:3px;transform:translateY(-50%);background:repeating-linear-gradient(90deg,var(--yellow) 0 16px,transparent 16px 30px)}
+.road .rider{position:absolute;top:50%;transform:translate(-50%,-58%);font-size:30px;z-index:2;transition:left .9s ease-out}
+.road .flag{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:22px;z-index:2}
+@media (prefers-reduced-motion:reduce){.road .rider{transition:none}}
+.roadlabels{display:flex;justify-content:space-between;font-size:.82rem;color:var(--muted)}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat b{display:block;font-family:var(--display);font-size:1.1rem;font-weight:600;overflow-wrap:anywhere}
+.stat span{font-size:.8rem;color:var(--muted)}
+@media (max-width:420px){.grid3{grid-template-columns:1fr 1fr}.grid3 .stat:first-child{grid-column:1/-1}}
+.list{display:flex;flex-direction:column;gap:10px}
+.moto{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px}
+.moto-top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.moto-name{font-weight:700;font-size:1.05rem}
+.badge{font-size:.75rem;padding:2px 8px;border-radius:99px;background:var(--blue-soft);color:var(--blue);white-space:nowrap}
+.badge.warn{background:rgba(190,51,40,.12);color:var(--neg)}
+.bar{height:8px;background:var(--blue-soft);border-radius:99px;margin:10px 0 6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--blue);border-radius:99px}
+.bar i.full{background:var(--pos)}
+.kv{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:.88rem;color:var(--muted)}
+.kv b{color:var(--ink);font-weight:700}
+.row-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 14px;font-weight:700}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:var(--on-blue)}
+.btn.yellow{background:var(--yellow);border-color:var(--yellow);color:#2B2100}
+.btn.danger{color:var(--neg)}
+.btn.small{padding:6px 10px;font-size:.88rem}
+.btn:disabled{opacity:.6;cursor:wait}
+.fab{position:fixed;right:18px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:11;background:var(--yellow);color:#2B2100;border:0;border-radius:99px;padding:14px 20px;font-weight:700;box-shadow:0 6px 18px rgba(20,30,60,.25)}
+.tabs{position:fixed;left:0;right:0;bottom:0;padding-bottom:env(safe-area-inset-bottom,0px);background:var(--surface);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);z-index:10}
+.tabs button{background:none;border:0;padding:10px 2px 12px;font-size:.78rem;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px}
+.tabs button .ic{font-size:1.25rem;line-height:1}
+.tabs button[aria-current="page"]{color:var(--ink);font-weight:700}
+.mv{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);background:none;border-left:0;border-right:0;border-top:0;width:100%;text-align:left}
+.mv:last-child{border-bottom:0}
+.mv small{display:block;color:var(--muted);font-size:.8rem}
+.mv .amt{font-weight:700;white-space:nowrap}
+.static{cursor:default}
+.daylabel{font-size:.82rem;color:var(--muted);margin:14px 0 0}
+.monthnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0}
+.monthnav strong{font-family:var(--display);font-size:1.15rem;text-transform:capitalize}
+.empty{text-align:center;padding:30px 16px;color:var(--muted)}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fields .wide{grid-column:1/-1}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--muted)}
+label.f input,label.f select{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;font-size:1rem;color:var(--ink);width:100%;min-width:0}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:var(--bg);padding:10px;font-weight:700;color:var(--muted)}
+.seg button[aria-pressed="true"].in{background:var(--pos);color:#fff}
+.seg button[aria-pressed="true"].out{background:var(--neg);color:#fff}
+.sheet{position:fixed;inset:0;background:rgba(10,15,30,.5);z-index:30;display:flex;align-items:flex-end;justify-content:center}
+.sheet-card{background:var(--surface);width:100%;max-width:560px;max-height:92%;overflow:auto;border-radius:18px 18px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom,0px))}
+@media (min-width:640px){.sheet{align-items:center}.sheet-card{border-radius:18px}}
+.sheet-card h3{font-family:var(--display);font-size:1.3rem;margin:0 0 14px}
+.check{display:flex;gap:8px;align-items:center;font-size:.92rem}
+.proj-head{font-size:1.05rem}
+.proj-head b{font-family:var(--display)}
+.chart{width:100%;height:auto;display:block;margin-top:10px}
+.tablewrap{overflow-x:auto;margin-top:12px}
+table{border-collapse:collapse;width:100%;font-size:.86rem;white-space:nowrap}
+th,td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:400}
+tr.hit td{background:rgba(245,184,0,.18)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:40;font-size:.9rem;max-width:90%}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:99px;padding:5px 6px 5px 12px;background:var(--surface)}
+.chip button{border:0;background:var(--bg);border-radius:99px;width:24px;height:24px;line-height:1}
+.filter{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:6px 14px;font-weight:700;font-size:.88rem;color:var(--muted)}
+.filter[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.note{font-size:.85rem;color:var(--muted);margin-top:10px}
+.trace{font-size:.78rem;color:var(--muted);margin-top:2px}
+.hist{padding:12px 0;border-bottom:1px solid var(--line)}
+.hist:last-child{border-bottom:0}
+.hist .act{font-weight:700}
+.hist .act.insert{color:var(--pos)} .hist .act.delete{color:var(--neg)} .hist .act.update{color:var(--blue)}
+.hist ul{margin:6px 0 0;padding-left:18px;font-size:.88rem;color:var(--muted)}
+.login{max-width:380px;margin:12vh auto 0;padding:0 18px}
+.login .panel{padding:22px}
+.error{color:var(--neg);font-size:.9rem;min-height:1.4em;margin-top:8px}
+.filerow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.thumb{display:block;width:64px;height:64px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.filelink{display:inline-flex;align-items:center;gap:4px;font-size:.85rem;color:var(--blue);text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--surface);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.filechip{position:relative;display:inline-flex}
+.filechip>button{position:absolute;top:-6px;right:-6px;border:0;background:var(--neg);color:#fff;border-radius:99px;width:20px;height:20px;line-height:1;font-size:.8rem}
+</style>
+</head>
+<body>
+
+<section id="loginView" class="login" hidden>
+  <h1 style="font-size:2.2rem">Notre flotte</h1>
+  <p class="muted">Connectez-vous avec votre compte.</p>
+  <div class="panel">
+    <div class="fields">
+      <label class="f wide">E-mail<input id="lEmail" type="email" autocomplete="username"></label>
+      <label class="f wide">Mot de passe<input id="lPass" type="password" autocomplete="current-password"></label>
+    </div>
+    <div class="row-actions"><button class="btn primary" id="lBtn" style="width:100%">Se connecter</button></div>
+    <div class="error" id="lErr" role="alert"></div>
+  </div>
+</section>
+
+<section id="setupView" class="login" hidden>
+  <h1>Configuration requise</h1>
+  <div class="panel"><p style="margin-top:0">Renseigne l’adresse et la clé publique de ton projet Supabase dans le fichier <b>config.js</b>, puis recharge la page. Les étapes sont dans LISEZMOI.md.</p></div>
+</section>
+
+<section id="noMemberView" class="login" hidden>
+  <h1>Accès non autorisé</h1>
+  <div class="panel"><p style="margin-top:0">Ce compte est bien connecté mais n’est pas encore ajouté comme membre (table <b>profiles</b>). Voir l’étape 4 de LISEZMOI.md.</p>
+  <div class="row-actions"><button class="btn" data-act="logout">Se déconnecter</button></div></div>
+</section>
+
+<div id="appView" hidden>
+  <header>
+    <h1>Notre flotte</h1>
+    <div class="who"><span id="whoName"></span><button class="iconbtn" data-act="reglages" aria-label="Réglages">⚙️</button></div>
+  </header>
+  <main id="main"></main>
+  <button class="fab" id="fab" data-act="newMv" hidden>+ Mouvement</button>
+  <nav class="tabs" aria-label="Sections">
+    <button data-tab="accueil"><span class="ic">🏠</span>Accueil</button>
+    <button data-tab="motos"><span class="ic">🛵</span>Motos</button>
+    <button data-tab="journal"><span class="ic">📒</span>Journal</button>
+    <button data-tab="projection"><span class="ic">📈</span>Projection</button>
+    <button data-tab="historique"><span class="ic">🕓</span>Historique</button>
+  </nav>
+</div>
+
+<div class="sheet" id="sheet" hidden><div class="sheet-card" role="dialog" aria-modal="true" id="sheetBody"></div></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+(function(){
+const DEF_CONFIG={objectif:5000000,prixMoto:550000,tarifJour:4000,joursMois:26,fraisMoto:10000,impayes:10,apport:0,reinvest:100,valeurResiduelle:60,mois:24,projets:["Flotte motos","Autre"]};
+const CAT_IN=["Versement chauffeur","Apport salaire","Autre entrée"];
+const CAT_OUT=["Achat moto","Réparation / entretien","Papiers / assurance","Retrait perso","Autre dépense"];
+const STATUTS={active:"En service",panne:"En panne",arretee:"Arrêtée",vendue:"Vendue"};
+const PREFIX="gbmb_",T=n=>PREFIX+n; // base partagée avec victorpronos : toutes les tables sont préfixées
+const BUCKET="gbmb_images"; // bucket Storage des images/documents de la flotte
+let S={motos:[],mvts:[],config:{...DEF_CONFIG},hist:[],profiles:{},fichiers:[],fileUrl:{}};
+let sb=null,me=null,tab="accueil",P=null,histFilter="",sheetCtx=null;
+const $=s=>document.querySelector(s);
+const main=$("#main");
+
+/* ---------- utilitaires ---------- */
+const nf=new Intl.NumberFormat("fr-FR",{maximumFractionDigits:0});
+const F=n=>nf.format(Math.round(+n||0))+" F";
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+function todayStr(){const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
+const monthKey=s=>String(s||"").slice(0,7);
+function monthLabel(key,short){const [y,m]=key.split("-").map(Number);return new Date(y,m-1,1).toLocaleDateString("fr-FR",short?{month:"short",year:"2-digit"}:{month:"long",year:"numeric"})}
+function shiftMonth(key,d){const [y,m]=key.split("-").map(Number);const dt=new Date(y,m-1+d,1);return dt.getFullYear()+"-"+pad(dt.getMonth()+1)}
+function dayLabel(s){const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d).toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"})}
+function when(ts){return new Date(ts).toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}
+function daysSince(s){if(!s)return 0;const [y,m,d]=s.split("-").map(Number);const a=new Date(y,m-1,d),b=new Date();b.setHours(0,0,0,0);return Math.max(0,Math.round((b-a)/86400000))}
+const num=v=>{const n=parseFloat(String(v??"").replace(/\s/g,"").replace(",","."));return isFinite(n)?n:0};
+const nomDe=id=>id?(S.profiles[id]||"Membre retiré"):"Système";
+function toast(msg){const t=document.createElement("div");t.className="toast";t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2800)}
+let journalMois=monthKey(todayStr());
+function show(view){["loginView","setupView","noMemberView","appView"].forEach(v=>$("#"+v).hidden=v!==view)}
+
+/* ---------- Supabase ---------- */
+const CFG=window.FLOTTE_CONFIG||{};
+if(!window.supabase||!CFG.supabaseUrl||CFG.supabaseUrl.includes("XXXX")||!CFG.supabaseKey||CFG.supabaseKey.includes("COLLE")){show("setupView");return}
+sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey);
+
+async function fetchAll(table,order,asc){
+  const out=[];const step=1000;
+  for(let from=0;from<50000;from+=step){
+    const {data,error}=await sb.from(table).select("*").order(order,{ascending:asc}).range(from,from+step-1);
+    if(error)throw error;out.push(...data);if(data.length<step)break;
+  }
+  return out;
+}
+const loaders={
+  motos:async()=>{S.motos=await fetchAll(T("motos"),"date_achat",true)},
+  mouvements:async()=>{S.mvts=await fetchAll(T("mouvements"),"date",false)},
+  config:async()=>{const {data}=await sb.from(T("config")).select("*").eq("id",1).maybeSingle();S.config={...DEF_CONFIG,...(data?.data||{})}},
+  historique:async()=>{const {data}=await sb.from(T("historique")).select("*").order("fait_le",{ascending:false}).limit(400);S.hist=data||[]},
+  profiles:async()=>{const {data}=await sb.from(T("profiles")).select("*");S.profiles={};(data||[]).forEach(p=>S.profiles[p.id]=p.nom)},
+  fichiers:async()=>{
+    S.fichiers=await fetchAll(T("fichiers"),"created_at",true);
+    S.fileUrl={};
+    const paths=[...new Set(S.fichiers.map(f=>f.chemin))];
+    if(paths.length){const {data}=await sb.storage.from(BUCKET).createSignedUrls(paths,3600);(data||[]).forEach(d=>{if(d.signedUrl)S.fileUrl[d.path]=d.signedUrl})}
+  }
+};
+const fichiersDe=(cible,id,cat)=>S.fichiers.filter(f=>f.cible===cible&&f.cible_id===id&&(!cat||f.categorie===cat));
+const timers={};
+function reload(name){clearTimeout(timers[name]);timers[name]=setTimeout(async()=>{try{await loaders[name]();if(tab!=="projection"||name==="historique")render()}catch(e){}},250)}
+
+async function startApp(session){
+  me=session.user;
+  try{await loaders.profiles()}catch(e){}
+  if(!S.profiles[me.id]){show("noMemberView");return}
+  $("#whoName").textContent=S.profiles[me.id];
+  show("appView");main.innerHTML='<div class="empty">Chargement…</div>';
+  try{await Promise.all([loaders.motos(),loaders.mouvements(),loaders.config(),loaders.historique(),loaders.fichiers()])}
+  catch(e){main.innerHTML='<div class="panel empty">Impossible de charger les données. Vérifie la connexion puis recharge la page.</div>';return}
+  render();
+  sb.channel("flotte")
+    .on("postgres_changes",{event:"*",schema:"public",table:T("motos")},()=>{reload("motos");reload("historique")})
+    .on("postgres_changes",{event:"*",schema:"public",table:T("mouvements")},()=>{reload("mouvements");reload("historique")})
+    .on("postgres_changes",{event:"*",schema:"public",table:T("config")},()=>{reload("config");reload("historique")})
+    .on("postgres_changes",{event:"*",schema:"public",table:T("fichiers")},()=>{reload("fichiers");reload("historique")})
+    .subscribe();
+}
+
+async function write(table,op,row,id){
+  let q;
+  if(op==="insert")q=sb.from(T(table)).insert(row);
+  else if(op==="update")q=sb.from(T(table)).update(row).eq("id",id);
+  else q=sb.from(T(table)).delete().eq("id",id);
+  const {error}=await q;
+  if(error){toast("Échec de l’enregistrement : "+error.message);return false}
+  await loaders[table==="config"?"config":table]();reload("historique");render();return true;
+}
+async function putConfig(cfg){
+  const data={...S.config,...cfg};
+  const {error}=await sb.from(T("config")).upsert({id:1,data});
+  if(error){toast("Échec de l’enregistrement : "+error.message);return false}
+  S.config=data;reload("historique");render();return true;
+}
+async function uploadFichiers(inputId,cible,cible_id,categorie){
+  const el=$("#"+inputId);if(!el||!el.files||!el.files.length)return;
+  for(const file of el.files){
+    const clean=(file.name||"fichier").replace(/[^\w.\-]+/g,"_");
+    const path=`${cible}/${cible_id}/${crypto.randomUUID()}_${clean}`;
+    const {error:upErr}=await sb.storage.from(BUCKET).upload(path,file,{cacheControl:"3600",upsert:false});
+    if(upErr){toast("Envoi échoué : "+upErr.message);continue}
+    const {error}=await sb.from(T("fichiers")).insert({cible,cible_id,categorie,chemin:path,nom_fichier:file.name||null});
+    if(error){toast("Enregistrement échoué : "+error.message)}
+  }
+  await loaders.fichiers();
+}
+function reopenSheet(){
+  if(!sheetCtx)return;
+  if(sheetCtx.type==="moto"){const m=S.motos.find(x=>x.id===sheetCtx.id);if(m)motoForm(m)}
+  else if(sheetCtx.type==="mv"){const x=S.mvts.find(m=>m.id===sheetCtx.id);if(x)mvForm(x)}
+}
+
+/* ---------- calculs ---------- */
+function motoStats(m){
+  let enc=0,vers=0,frais=0;
+  for(const x of S.mvts){if(x.moto_id!==m.id)continue;const v=num(x.montant);if(x.sens==="in"){enc+=v;if(x.categorie==="Versement chauffeur")vers+=v}else if(x.categorie!=="Achat moto")frais+=v}
+  const prix=num(m.prix),tarif=num(m.tarif_jour),net=enc-frais,amorti=prix>0?net/prix:0;
+  const jm=num(S.config.joursMois)||26;
+  const attendu=Math.floor(daysSince(m.date_achat)*jm/30)*tarif;
+  const retard=(m.type!=="cession"&&m.statut==="active")?Math.max(0,attendu-vers):0;
+  const resteCession=m.type==="cession"?Math.max(0,num(m.montant_cession)-vers):null;
+  const parMois=tarif*jm;
+  const moisRestants=amorti<1&&parMois>0?Math.ceil((prix-net)/parMois):0;
+  return {enc,vers,frais,net,amorti,retard,resteCession,moisRestants};
+}
+function globalStats(){
+  let cash=0;for(const x of S.mvts)cash+=(x.sens==="in"?1:-1)*num(x.montant);
+  const mk=monthKey(todayStr());let inM=0,outM=0;const parProjet={};
+  for(const x of S.mvts){if(monthKey(x.date)!==mk)continue;const v=num(x.montant);if(x.sens==="in")inM+=v;else outM+=v;const p=x.projet||"Autre";parProjet[p]=(parProjet[p]||0)+(x.sens==="in"?v:-v)}
+  const enService=S.motos.filter(m=>m.statut==="active").length;
+  const valeurMotos=S.motos.filter(m=>m.statut!=="vendue").reduce((a,m)=>a+num(m.prix),0)*num(S.config.valeurResiduelle)/100;
+  return {cash,inM,outM,parProjet,enService,valeurMotos,patrimoine:cash+valeurMotos};
+}
+function traceHtml(r){
+  let t="Ajouté par "+esc(nomDe(r.created_by));
+  if(r.updated_at&&r.created_at&&r.updated_at!==r.created_at)t+=", modifié par "+esc(nomDe(r.updated_by))+" le "+esc(when(r.updated_at));
+  return t;
+}
+function fileLien(f){
+  const u=S.fileUrl[f.chemin]||"",nom=esc(f.nom_fichier||"fichier");
+  if(f.categorie==="photo")return `<a href="${u}" target="_blank" rel="noopener" class="thumb" title="${nom}"><img src="${u}" alt="${nom}" loading="lazy"></a>`;
+  return `<a href="${u}" target="_blank" rel="noopener" class="filelink" title="${nom}">📄 ${nom}</a>`;
+}
+function thumbsHtml(cible,id,cat){const list=fichiersDe(cible,id,cat);return list.length?`<div class="filerow">${list.map(fileLien).join("")}</div>`:""}
+function fichiersEditHtml(cible,id,cat){
+  if(!id)return "";const list=fichiersDe(cible,id,cat);if(!list.length)return "";
+  return `<div class="filerow">${list.map(f=>`<span class="filechip">${fileLien(f)}<button data-act="delFichier" data-id="${f.id}" aria-label="Supprimer">×</button></span>`).join("")}</div>`;
+}
+
+/* ---------- rendu ---------- */
+function render(){
+  document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-current",b.dataset.tab===tab?"page":"false"));
+  $("#fab").hidden=!(tab==="accueil"||tab==="journal");
+  ({accueil:rAccueil,motos:rMotos,journal:rJournal,projection:rProjection,historique:rHistorique,reglages:rReglages})[tab]();
+}
+
+function rAccueil(){
+  const g=globalStats(),obj=num(S.config.objectif)||1;
+  const p=Math.max(0,Math.min(1,g.patrimoine/obj)),left=Math.min(Math.max(p*100,5),88);
+  const motosHtml=S.motos.filter(m=>m.statut!=="vendue").map(m=>{const s=motoStats(m);return `<div class="mv static"><span>${esc(m.nom)}<small>${s.amorti>=1?"Remboursée":"Remboursée à "+Math.round(s.amorti*100)+" %"}${s.retard>0?' · <span class="neg">retard '+F(s.retard)+"</span>":""}</small></span><span class="amt ${s.net>=0?"pos":"neg"}">${F(s.net)}</span></div>`}).join("");
+  const proj=Object.entries(g.parProjet).map(([k,v])=>`<div class="mv static"><span>${esc(k)}</span><span class="amt ${v>=0?"pos":"neg"}">${v>=0?"+":""}${F(v)}</span></div>`).join("");
+  main.innerHTML=`
+  <section class="panel" aria-label="Objectif">
+    <div class="muted">Patrimoine actuel</div>
+    <div class="big">${F(g.patrimoine)}</div>
+    <div class="road" role="img" aria-label="${Math.round(p*100)} % de l'objectif atteint">
+      <div class="done" style="width:${p*100}%"></div><span class="rider" style="left:${left}%">🛵</span><span class="flag">🏁</span>
+    </div>
+    <div class="roadlabels"><span>${Math.round(p*100)} % du chemin</span><span>Objectif ${F(obj)}</span></div>
+  </section>
+  <div class="grid3">
+    <div class="stat"><span>En caisse</span><b class="${g.cash<0?"neg":""}">${F(g.cash)}</b></div>
+    <div class="stat"><span>Net ce mois</span><b class="${g.inM-g.outM>=0?"pos":"neg"}">${F(g.inM-g.outM)}</b></div>
+    <div class="stat"><span>Motos en service</span><b>${g.enService}</b></div>
+  </div>
+  <h2>Nos motos</h2>
+  <div class="panel">${motosHtml||'<div class="empty">Aucune moto pour l’instant.<br><button class="btn primary" style="margin-top:10px" data-act="newMoto">Ajouter une moto</button></div>'}</div>
+  <h2>Par projet ce mois</h2>
+  <div class="panel">${proj||'<div class="empty">Aucun mouvement ce mois-ci.</div>'}</div>
+  <p class="note">Le patrimoine additionne la caisse et la valeur de revente estimée des motos (${num(S.config.valeurResiduelle)} % du prix d’achat).</p>`;
+}
+
+function rMotos(){
+  const cards=S.motos.map(m=>{
+    const s=motoStats(m),pc=Math.max(0,Math.min(100,s.amorti*100));
+    return `<article class="moto">
+      <div class="moto-top"><div><div class="moto-name">${esc(m.nom)}</div><div class="muted" style="font-size:.88rem">${esc(m.chauffeur||"Pas de chauffeur")} · ${m.type==="cession"?"Cession":"Location"} · ${F(m.tarif_jour)}/jour</div></div>
+      <span class="badge ${m.statut!=="active"?"warn":""}">${STATUTS[m.statut]||"En service"}</span></div>
+      <div class="bar"><i class="${pc>=100?"full":""}" style="width:${pc}%"></i></div>
+      <div class="kv"><span>Remboursée <b>${Math.round(s.amorti*100)} %</b></span><span>Encaissé <b>${F(s.enc)}</b></span><span>Frais <b>${F(s.frais)}</b></span>
+      ${s.moisRestants>0?`<span>Encore ≈ <b>${s.moisRestants} mois</b></span>`:""}
+      ${s.retard>0?`<span class="neg">Retard estimé <b class="neg">${F(s.retard)}</b></span>`:""}
+      ${s.resteCession!==null?`<span>Reste à payer par le chauffeur <b>${F(s.resteCession)}</b></span>`:""}</div>
+      ${thumbsHtml("moto",m.id,"photo")}
+      ${thumbsHtml("moto",m.id,"papier")}
+      <div class="trace">${traceHtml(m)}</div>
+      <div class="row-actions">
+        ${m.statut==="active"?`<button class="btn yellow small" data-act="versement" data-id="${m.id}">+ Versement du jour (${F(m.tarif_jour)})</button>`:""}
+        <button class="btn small" data-act="mvMoto" data-id="${m.id}">Autre mouvement</button>
+        <button class="btn small" data-act="editMoto" data-id="${m.id}">Modifier</button>
+      </div></article>`}).join("");
+  main.innerHTML=`<div class="monthnav"><h2 style="margin:10px 0">Motos</h2><button class="btn primary small" data-act="newMoto">Ajouter une moto</button></div>
+  <div class="list">${cards||'<div class="panel empty">Ajoutez votre première moto pour suivre son remboursement et les versements du chauffeur.</div>'}</div>
+  <p class="note">Le retard estimé compare les versements enregistrés à ${num(S.config.joursMois)} jours de travail par mois depuis la date d’achat.</p>`;
+}
+
+function rJournal(){
+  const list=S.mvts.filter(x=>monthKey(x.date)===journalMois).sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.created_at||"").localeCompare(a.created_at||""));
+  let inM=0,outM=0;list.forEach(x=>{x.sens==="in"?inM+=num(x.montant):outM+=num(x.montant)});
+  const motoNom=id=>(S.motos.find(m=>m.id===id)||{}).nom;
+  let html="",last="";
+  for(const x of list){
+    if(x.date!==last){html+=`<div class="daylabel">${esc(dayLabel(x.date))}</div>`;last=x.date}
+    const sub=[x.projet,motoNom(x.moto_id),x.note].filter(Boolean).map(esc).join(" · ");
+    const clip=fichiersDe("mouvement",x.id,"justificatif").length?" 📎":"";
+    html+=`<button class="mv" data-act="editMv" data-id="${x.id}"><span>${esc(x.categorie)}${clip}<small>${sub}</small><small>${traceHtml(x)}</small></span><span class="amt ${x.sens==="in"?"pos":"neg"}">${x.sens==="in"?"+":"−"}${F(x.montant)}</span></button>`;
+  }
+  main.innerHTML=`<div class="monthnav"><button class="btn small" data-act="mois" data-d="-1" aria-label="Mois précédent">‹</button><strong>${esc(monthLabel(journalMois))}</strong><button class="btn small" data-act="mois" data-d="1" aria-label="Mois suivant">›</button></div>
+  <div class="grid3" style="margin-top:0"><div class="stat"><span>Entrées</span><b class="pos">${F(inM)}</b></div><div class="stat"><span>Sorties</span><b class="neg">${F(outM)}</b></div><div class="stat"><span>Net</span><b class="${inM-outM>=0?"pos":"neg"}">${F(inM-outM)}</b></div></div>
+  <div class="panel" style="margin-top:14px;padding-top:4px">${html||'<div class="empty">Aucun mouvement ce mois-ci. Utilisez « + Mouvement » pour noter une entrée ou une dépense.</div>'}</div>`;
+}
+
+/* ---------- historique ---------- */
+const LABELS={nom:"Nom",chauffeur:"Chauffeur",prix:"Prix",date_achat:"Date d’achat",tarif_jour:"Versement/jour",type:"Formule",montant_cession:"Total cession",statut:"État",notes:"Notes",sens:"Sens",montant:"Montant",date:"Date",categorie:"Catégorie",projet:"Projet",moto_id:"Moto",note:"Note",data:"Réglages"};
+const MONEY=new Set(["prix","tarif_jour","montant_cession","montant"]);
+function fmtVal(k,v){
+  if(v===null||v===undefined||v==="")return "vide";
+  if(MONEY.has(k))return F(v);
+  if(k==="sens")return v==="in"?"Entrée":"Sortie";
+  if(k==="statut")return STATUTS[v]||v;
+  if(k==="moto_id")return (S.motos.find(m=>m.id===v)||{}).nom||"moto supprimée";
+  if(typeof v==="object")return "modifiés";
+  return String(v);
+}
+function describe(h){
+  const r=h.nouveau||h.ancien||{};
+  if(h.table_name===T("mouvements")){const moto=(S.motos.find(m=>m.id===r.moto_id)||{}).nom;return `le mouvement ${r.sens==="in"?"+":"−"}${F(r.montant)} (${esc(r.categorie||"")}${moto?", "+esc(moto):""}) du ${esc(r.date||"")}`}
+  if(h.table_name===T("motos"))return `la moto « ${esc(r.nom||"")} »`;
+  if(h.table_name===T("fichiers"))return `un fichier (${esc(r.categorie||"")}${r.nom_fichier?" "+esc(r.nom_fichier):""})`;
+  return "les réglages";
+}
+function rHistorique(){
+  const ids=Object.keys(S.profiles);
+  const list=S.hist.filter(h=>!histFilter||h.user_id===histFilter);
+  const VERB={insert:"a ajouté",update:"a modifié",delete:"a supprimé"};
+  const items=list.map(h=>{
+    let diff="";
+    if(h.action==="update"&&h.ancien&&h.nouveau){
+      const ch=Object.keys(LABELS).filter(k=>k in h.nouveau&&JSON.stringify(h.ancien[k])!==JSON.stringify(h.nouveau[k]));
+      if(ch.length)diff="<ul>"+ch.map(k=>`<li>${LABELS[k]} : ${esc(fmtVal(k,h.ancien[k]))} → ${esc(fmtVal(k,h.nouveau[k]))}</li>`).join("")+"</ul>";
+    }
+    return `<div class="hist"><div><b>${esc(nomDe(h.user_id))}</b> <span class="act ${h.action}">${VERB[h.action]||h.action}</span> ${describe(h)}</div><div class="trace">${esc(when(h.fait_le))}</div>${diff}</div>`;
+  }).join("");
+  main.innerHTML=`<h2>Historique</h2>
+  <div class="chips" role="group" aria-label="Filtrer par personne"><button class="filter" data-act="hf" data-id="" aria-pressed="${!histFilter}">Tout le monde</button>${ids.map(id=>`<button class="filter" data-act="hf" data-id="${id}" aria-pressed="${histFilter===id}">${esc(S.profiles[id])}</button>`).join("")}</div>
+  <div class="panel" style="margin-top:12px;padding-top:4px;padding-bottom:4px">${items||'<div class="empty">Aucune action enregistrée pour l’instant.</div>'}</div>
+  <p class="note">L’historique est écrit par la base de données elle-même. Personne ne peut le modifier ni l’effacer depuis le site. Les 400 dernières actions sont affichées.</p>`;
+}
+
+/* ---------- projection ---------- */
+function initP(){
+  const c=S.config,g=globalStats();
+  P={objectif:num(c.objectif),prixMoto:num(c.prixMoto),tarifJour:num(c.tarifJour),joursMois:num(c.joursMois),fraisMoto:num(c.fraisMoto),impayes:num(c.impayes),apport:num(c.apport),reinvest:num(c.reinvest),valeurResiduelle:num(c.valeurResiduelle),mois:num(c.mois)||24,motos:g.enService,cash:Math.max(0,Math.round(g.cash))};
+}
+function simulate(p){
+  let motos=p.motos,cash=p.cash,retire=0;const rows=[];
+  const netMoto=p.tarifJour*p.joursMois*(1-p.impayes/100)-p.fraisMoto;
+  const n=Math.min(Math.max(Math.round(p.mois)||24,6),60);
+  let mk=monthKey(todayStr());
+  for(let m=1;m<=n;m++){
+    mk=shiftMonth(mk,1);
+    const revenu=motos*netMoto,reinv=revenu*p.reinvest/100;
+    retire+=revenu-reinv;cash+=reinv+p.apport;
+    let achats=0;if(p.prixMoto>0)while(cash>=p.prixMoto&&achats<50){cash-=p.prixMoto;motos++;achats++}
+    rows.push({m,mk,motos,achats,revenu,cash,retire,patrimoine:cash+motos*p.prixMoto*p.valeurResiduelle/100+retire});
+  }
+  return {rows,netMoto};
+}
+const PFIELDS=[["objectif","Objectif (F)"],["prixMoto","Prix d’une moto (F)"],["tarifJour","Versement par jour (F)"],["joursMois","Jours de travail / mois"],["fraisMoto","Frais par moto / mois (F)"],["impayes","Jours non payés (%)"],["reinvest","Part réinvestie (%)"],["apport","Épargne ajoutée / mois (F)"],["motos","Motos au départ"],["cash","Caisse au départ (F)"],["valeurResiduelle","Valeur de revente (%)"],["mois","Durée (mois)"]];
+function rProjection(){
+  if(!P)initP();
+  main.innerHTML=`<h2>Hypothèses</h2>
+  <div class="panel"><div class="fields">${PFIELDS.map(([k,l])=>`<label class="f">${l}<input inputmode="numeric" data-p="${k}" value="${esc(P[k])}"></label>`).join("")}</div>
+  <div class="row-actions"><button class="btn small" data-act="pReal">Reprendre nos chiffres réels</button><button class="btn primary small" data-act="pSave">Enregistrer ces hypothèses</button></div>
+  <p class="note">« Épargne ajoutée » : ce que vous mettez chaque mois depuis vos salaires. Dès que la caisse atteint le prix d’une moto, la simulation en achète une.</p></div>
+  <div id="projOut"></div>`;
+  renderProj();
+}
+function renderProj(){
+  const out=$("#projOut");if(!out)return;
+  const {rows,netMoto}=simulate(P);
+  const hit=rows.find(r=>r.patrimoine>=P.objectif),lastR=rows[rows.length-1];
+  const moisAmort=netMoto>0?Math.ceil(P.prixMoto/netMoto):null;
+  const W=340,H=170,pl=6,pr=6,pt=12,pb=22;
+  const maxY=Math.max(P.objectif*1.1,...rows.map(r=>r.patrimoine),1);
+  const x=i=>pl+(W-pl-pr)*(rows.length<2?0:i/(rows.length-1));
+  const y=v=>pt+(H-pt-pb)*(1-v/maxY);
+  const path=rows.map((r,i)=>(i?"L":"M")+x(i).toFixed(1)+" "+y(r.patrimoine).toFixed(1)).join(" ");
+  const area=path+` L${x(rows.length-1).toFixed(1)} ${H-pb} L${x(0).toFixed(1)} ${H-pb} Z`;
+  const yo=y(P.objectif).toFixed(1),hi=hit?rows.indexOf(hit):-1;
+  out.innerHTML=`<h2>Résultat</h2><div class="panel">
+    <p class="proj-head" style="margin-top:0">${netMoto<=0?'<span class="neg">Avec ces chiffres, une moto ne rapporte rien après les frais.</span>':hit?`Vous atteignez <b>${F(P.objectif)}</b> en <b>${esc(monthLabel(hit.mk))}</b>, soit dans ${hit.m} mois, avec ${hit.motos} motos.`:`L’objectif n’est pas atteint en ${rows.length} mois. Vous seriez à <b>${F(lastR.patrimoine)}</b> avec ${lastR.motos} motos.`}</p>
+    <div class="kv"><span>Net par moto <b>${F(netMoto)}/mois</b></span>${moisAmort?`<span>Une moto se rembourse en <b>${moisAmort} mois</b></span>`:""}<span>Revenu motos au dernier mois <b>${F(lastR.revenu)}</b></span></div>
+    <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Évolution du patrimoine projeté">
+      <path d="${area}" fill="var(--blue-soft)"/>
+      <line x1="${pl}" x2="${W-pr}" y1="${yo}" y2="${yo}" stroke="var(--yellow)" stroke-width="2" stroke-dasharray="6 5"/>
+      <text x="${W-pr}" y="${Math.max(10,yo-4)}" text-anchor="end" font-size="10" fill="var(--muted)">objectif</text>
+      <path d="${path}" fill="none" stroke="var(--blue)" stroke-width="2.5" stroke-linejoin="round"/>
+      ${hi>=0?`<circle cx="${x(hi)}" cy="${y(hit.patrimoine)}" r="5" fill="var(--yellow)" stroke="var(--surface)" stroke-width="2"/>`:""}
+      <text x="${pl}" y="${H-6}" font-size="10" fill="var(--muted)">${esc(monthLabel(rows[0].mk,true))}</text>
+      <text x="${W-pr}" y="${H-6}" font-size="10" text-anchor="end" fill="var(--muted)">${esc(monthLabel(lastR.mk,true))}</text>
+    </svg>
+    <div class="tablewrap"><table><thead><tr><th>Mois</th><th>Motos</th><th>Achats</th><th>Revenu</th><th>Caisse</th><th>Patrimoine</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr class="${r===hit?"hit":""}"><td>${esc(monthLabel(r.mk,true))}</td><td>${r.motos}</td><td>${r.achats||""}</td><td>${F(r.revenu)}</td><td>${F(r.cash)}</td><td>${F(r.patrimoine)}</td></tr>`).join("")}
+    </tbody></table></div>
+    <p class="note">C’est une estimation. Elle ne compte pas l’usure des motos après 2 à 3 ans, les grosses pannes ni les chauffeurs qui disparaissent : gardez une marge.</p>
+  </div>`;
+}
+
+function rReglages(){
+  const c=S.config;
+  main.innerHTML=`<h2>Réglages communs</h2>
+  <div class="panel"><div class="fields">
+    <label class="f">Objectif (F)<input inputmode="numeric" id="cObj" value="${esc(c.objectif)}"></label>
+    <label class="f">Valeur de revente des motos (%)<input inputmode="numeric" id="cVal" value="${esc(c.valeurResiduelle)}"></label>
+    <label class="f">Jours de travail / mois<input inputmode="numeric" id="cJours" value="${esc(c.joursMois)}"></label>
+    <label class="f">Versement par défaut / jour (F)<input inputmode="numeric" id="cTarif" value="${esc(c.tarifJour)}"></label>
+  </div><div class="row-actions"><button class="btn primary small" data-act="saveCfg">Enregistrer</button></div></div>
+  <h2>Projets communs</h2>
+  <div class="panel"><div class="chips">${(c.projets||[]).map((p,i)=>`<span class="chip">${esc(p)}<button data-act="delProj" data-i="${i}" aria-label="Retirer ${esc(p)}">×</button></span>`).join("")}</div>
+  <div class="fields" style="margin-top:12px"><label class="f wide">Nouveau projet<input id="newProj" placeholder="Ex. Deuxième activité"></label></div>
+  <div class="row-actions"><button class="btn small" data-act="addProj">Ajouter le projet</button></div></div>
+  <h2>Compte</h2>
+  <div class="panel"><p style="margin-top:0">Connecté en tant que <b>${esc(nomDe(me.id))}</b> (${esc(me.email||"")}).</p><button class="btn danger" data-act="logout">Se déconnecter</button></div>`;
+}
+
+/* ---------- formulaires ---------- */
+function openSheet(html){$("#sheetBody").innerHTML=html;$("#sheet").hidden=false}
+function closeSheet(){$("#sheet").hidden=true;$("#sheetBody").innerHTML="";sheetCtx=null}
+$("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closeSheet()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#sheet").hidden)closeSheet()});
+const opts=(arr,sel)=>arr.map(v=>`<option ${v===sel?"selected":""}>${esc(v)}</option>`).join("");
+
+function mvForm(x){
+  const isNew=!x.id,sens=x.sens||"in",projets=S.config.projets||[];
+  sheetCtx=x.id?{type:"mv",id:x.id}:null;
+  openSheet(`<h3>${isNew?"Nouveau mouvement":"Modifier le mouvement"}</h3>
+  <div class="fields">
+    <div class="seg wide" role="group" aria-label="Sens"><button class="in" data-act="sens" data-v="in" aria-pressed="${sens==="in"}">Entrée</button><button class="out" data-act="sens" data-v="out" aria-pressed="${sens==="out"}">Sortie</button></div>
+    <label class="f">Montant (F)<input id="mMontant" inputmode="numeric" value="${esc(x.montant||"")}"></label>
+    <label class="f">Date<input id="mDate" type="date" value="${esc(x.date||todayStr())}"></label>
+    <label class="f">Catégorie<select id="mCat">${opts(sens==="in"?CAT_IN:CAT_OUT,x.categorie)}</select></label>
+    <label class="f">Projet<select id="mProj">${opts(x.projet&&!projets.includes(x.projet)?[...projets,x.projet]:projets,x.projet)}</select></label>
+    <label class="f wide">Moto<select id="mMoto"><option value="">Aucune</option>${S.motos.map(m=>`<option value="${m.id}" ${m.id===x.moto_id?"selected":""}>${esc(m.nom)}</option>`).join("")}</select></label>
+    <label class="f wide">Note<input id="mNote" value="${esc(x.note||"")}" placeholder="Facultatif"></label>
+    <div class="wide"><label class="f">Justificatif (reçu, facture…)<input id="mJustif" type="file" accept="image/*,application/pdf" multiple></label>${fichiersEditHtml("mouvement",x.id,"justificatif")}</div>
+  </div>
+  ${isNew?"":`<p class="trace">${traceHtml(x)}</p>`}
+  <div class="row-actions"><button class="btn primary" data-act="saveMv" data-id="${x.id||""}" data-sens="${sens}">${isNew?"Ajouter":"Enregistrer"}</button>
+  ${isNew?"":`<button class="btn danger" data-act="delMv" data-id="${x.id}">Supprimer</button>`}
+  <button class="btn" data-act="close">Annuler</button></div>`);
+}
+function motoForm(m){
+  const isNew=!m.id,c=S.config;
+  sheetCtx=m.id?{type:"moto",id:m.id}:null;
+  openSheet(`<h3>${isNew?"Nouvelle moto":"Modifier la moto"}</h3>
+  <div class="fields">
+    <label class="f wide">Nom<input id="oNom" value="${esc(m.nom||"")}" placeholder="Ex. Moto 1 TVS"></label>
+    <label class="f">Chauffeur<input id="oCh" value="${esc(m.chauffeur||"")}"></label>
+    <label class="f">Prix d’achat (F)<input id="oPrix" inputmode="numeric" value="${esc(m.prix??c.prixMoto)}"></label>
+    <label class="f">Date d’achat<input id="oDate" type="date" value="${esc(m.date_achat||todayStr())}"></label>
+    <label class="f">Versement / jour (F)<input id="oTarif" inputmode="numeric" value="${esc(m.tarif_jour??c.tarifJour)}"></label>
+    <label class="f">Formule<select id="oType"><option value="location" ${m.type!=="cession"?"selected":""}>Location</option><option value="cession" ${m.type==="cession"?"selected":""}>Cession (le chauffeur rachète)</option></select></label>
+    <label class="f">Total cession (F)<input id="oCess" inputmode="numeric" value="${esc(m.montant_cession||"")}" placeholder="Si cession"></label>
+    <label class="f">État<select id="oStat">${Object.entries(STATUTS).map(([k,v])=>`<option value="${k}" ${(m.statut||"active")===k?"selected":""}>${v}</option>`).join("")}</select></label>
+    <label class="f wide">Notes<input id="oNotes" value="${esc(m.notes||"")}"></label>
+    <div class="wide"><label class="f">Photos de la moto<input id="oPhoto" type="file" accept="image/*" multiple></label>${fichiersEditHtml("moto",m.id,"photo")}</div>
+    <div class="wide"><label class="f">Papiers (carte grise, assurance…)<input id="oPapiers" type="file" accept="image/*,application/pdf" multiple></label>${fichiersEditHtml("moto",m.id,"papier")}</div>
+    ${isNew?`<label class="check wide"><input type="checkbox" id="oAchat" checked> Noter l’achat comme dépense dans le journal</label>`:""}
+  </div>
+  ${isNew?"":`<p class="trace">${traceHtml(m)}</p>`}
+  <div class="row-actions"><button class="btn primary" data-act="saveMoto" data-id="${m.id||""}">${isNew?"Ajouter":"Enregistrer"}</button>
+  ${isNew?"":`<button class="btn danger" data-act="delMoto" data-id="${m.id}">Supprimer</button>`}
+  <button class="btn" data-act="close">Annuler</button></div>`);
+}
+function collectMv(){const g=id=>$("#"+id);return{montant:num(g("mMontant").value),date:g("mDate").value||todayStr(),categorie:g("mCat").value,projet:g("mProj").value,moto_id:g("mMoto").value||null,note:g("mNote").value.trim()||null}}
+
+/* ---------- actions ---------- */
+const firstProjet=()=>(S.config.projets||[])[0]||"Flotte motos";
+const A={
+  newMv:()=>mvForm({projet:firstProjet()}),
+  mvMoto:d=>mvForm({moto_id:d.id,projet:firstProjet()}),
+  editMv:d=>{const x=S.mvts.find(m=>m.id===d.id);if(x)mvForm(x)},
+  sens:d=>{const cur=collectMv(),id=$("[data-act=saveMv]").dataset.id,old=S.mvts.find(m=>m.id===id)||{};mvForm({...old,...cur,id:id||undefined,sens:d.v,categorie:undefined})},
+  saveMv:async(d,btn)=>{
+    const x=collectMv();x.sens=d.sens;if(!(x.montant>0)){toast("Indique un montant.");return}
+    btn.disabled=true;let ok=false,id=d.id;
+    if(d.id){ok=await write("mouvements","update",x,d.id)}
+    else{
+      const {data,error}=await sb.from(T("mouvements")).insert(x).select().single();
+      if(error){toast("Échec de l’enregistrement : "+error.message);btn.disabled=false;return}
+      id=data.id;await loaders.mouvements();reload("historique");ok=true;
+    }
+    if(ok){await uploadFichiers("mJustif","mouvement",id,"justificatif");render();closeSheet();toast(d.id?"Mouvement enregistré":"Mouvement ajouté")}
+    btn.disabled=false;
+  },
+  delMv:async d=>{if(!confirm("Supprimer ce mouvement ? La suppression restera visible dans l’historique."))return;if(await write("mouvements","delete",null,d.id)){closeSheet();toast("Mouvement supprimé")}},
+  versement:async(d,btn)=>{
+    const m=S.motos.find(x=>x.id===d.id);if(!m)return;btn.disabled=true;
+    const ok=await write("mouvements","insert",{sens:"in",montant:num(m.tarif_jour),date:todayStr(),categorie:"Versement chauffeur",projet:firstProjet(),moto_id:m.id,note:m.chauffeur||null});
+    btn.disabled=false;if(ok)toast("Versement ajouté pour "+m.nom);
+  },
+  newMoto:()=>motoForm({}),
+  editMoto:d=>{const m=S.motos.find(x=>x.id===d.id);if(m)motoForm(m)},
+  saveMoto:async(d,btn)=>{
+    const g=id=>$("#"+id);const nom=g("oNom").value.trim();if(!nom){toast("Donne un nom à la moto.");return}
+    const row={nom,chauffeur:g("oCh").value.trim()||null,prix:num(g("oPrix").value),date_achat:g("oDate").value||todayStr(),tarif_jour:num(g("oTarif").value),type:g("oType").value,montant_cession:num(g("oCess").value),statut:g("oStat").value,notes:g("oNotes").value.trim()||null};
+    btn.disabled=true;
+    if(d.id){const ok=await write("motos","update",row,d.id);
+      if(ok){await uploadFichiers("oPhoto","moto",d.id,"photo");await uploadFichiers("oPapiers","moto",d.id,"papier");render();closeSheet();toast("Moto enregistrée")}
+      btn.disabled=false;return}
+    const achat=g("oAchat")&&g("oAchat").checked&&row.prix>0;
+    const {data,error}=await sb.from(T("motos")).insert(row).select().single();
+    if(error){btn.disabled=false;toast("Échec de l’enregistrement : "+error.message);return}
+    if(achat)await sb.from(T("mouvements")).insert({sens:"out",montant:row.prix,date:row.date_achat,categorie:"Achat moto",projet:firstProjet(),moto_id:data.id});
+    await uploadFichiers("oPhoto","moto",data.id,"photo");await uploadFichiers("oPapiers","moto",data.id,"papier");
+    await Promise.all([loaders.motos(),loaders.mouvements()]);reload("historique");render();closeSheet();toast("Moto ajoutée");btn.disabled=false;
+  },
+  delMoto:async d=>{if(!confirm("Supprimer cette moto ? Ses mouvements restent dans le journal et la suppression restera dans l’historique."))return;if(await write("motos","delete",null,d.id)){await loaders.mouvements();render();closeSheet();toast("Moto supprimée")}},
+  delFichier:async d=>{
+    const f=S.fichiers.find(x=>x.id===d.id);if(!f)return;
+    if(!confirm("Supprimer ce fichier ? La suppression restera dans l’historique."))return;
+    await sb.storage.from(BUCKET).remove([f.chemin]);
+    await write("fichiers","delete",null,d.id);
+    reopenSheet();
+  },
+  close:closeSheet,
+  mois:d=>{journalMois=shiftMonth(journalMois,+d.d);render()},
+  hf:d=>{histFilter=d.id;render()},
+  reglages:()=>{tab="reglages";render();window.scrollTo(0,0)},
+  pReal:()=>{initP();rProjection()},
+  pSave:async()=>{const cfg={};["objectif","prixMoto","tarifJour","joursMois","fraisMoto","impayes","apport","reinvest","valeurResiduelle","mois"].forEach(k=>cfg[k]=P[k]);if(await putConfig(cfg))toast("Hypothèses enregistrées")},
+  saveCfg:async()=>{if(await putConfig({objectif:num($("#cObj").value),valeurResiduelle:num($("#cVal").value),joursMois:num($("#cJours").value)||26,tarifJour:num($("#cTarif").value)})){P=null;toast("Réglages enregistrés")}},
+  addProj:async()=>{const v=$("#newProj").value.trim();if(!v)return;const l=[...(S.config.projets||[])];if(!l.includes(v))l.push(v);if(await putConfig({projets:l}))toast("Projet ajouté")},
+  delProj:async d=>{const l=[...(S.config.projets||[])];if(l.length<=1){toast("Garde au moins un projet.");return}l.splice(+d.i,1);await putConfig({projets:l})},
+  logout:async()=>{await sb.auth.signOut();location.reload()}
+};
+document.addEventListener("click",e=>{
+  const t=e.target.closest("[data-tab]");if(t){tab=t.dataset.tab;if(tab==="projection")P=null;render();window.scrollTo(0,0);return}
+  const a=e.target.closest("[data-act]");if(a&&A[a.dataset.act]){e.preventDefault();A[a.dataset.act](a.dataset,a)}
+});
+document.addEventListener("input",e=>{const k=e.target.dataset&&e.target.dataset.p;if(k&&P){P[k]=num(e.target.value);renderProj()}});
+
+/* ---------- connexion ---------- */
+async function login(){
+  const btn=$("#lBtn");$("#lErr").textContent="";btn.disabled=true;
+  const {data,error}=await sb.auth.signInWithPassword({email:$("#lEmail").value.trim(),password:$("#lPass").value});
+  btn.disabled=false;
+  if(error){$("#lErr").textContent="E-mail ou mot de passe incorrect.";return}
+  startApp(data.session);
+}
+$("#lBtn").addEventListener("click",login);
+$("#lPass").addEventListener("keydown",e=>{if(e.key==="Enter")login()});
+sb.auth.getSession().then(({data})=>{if(data.session)startApp(data.session);else show("loginView")});
+})();
+</script>
+</body>
+</html>

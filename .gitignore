@@ -1,0 +1,10 @@
+# Secrets / config locale (ne jamais publier)
+.env
+.env.*
+
+# Dossier modèle dupliqué (copie d'origine, non utilisée)
+notre-flotte/
+
+# Divers
+.DS_Store
+Thumbs.db
