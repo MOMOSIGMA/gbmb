@@ -209,6 +209,7 @@ tr.hit td{background:rgba(245,184,0,.18)}
 const DEF_CONFIG={objectif:5000000,prixMoto:550000,tarifJour:4000,joursMois:26,fraisMoto:10000,impayes:10,apport:0,reinvest:100,valeurResiduelle:60,mois:24,projets:["Flotte motos","Autre"]};
 const CAT_IN=["Versement chauffeur","Apport salaire","Autre entrée"];
 const CAT_OUT=["Achat moto","Réparation / entretien","Papiers / assurance","Retrait perso","Autre dépense"];
+const CAT_INVEST="Achat moto"; // traité comme investissement, à part du calcul d'exploitation
 const STATUTS={active:"En service",panne:"En panne",arretee:"Arrêtée",vendue:"Vendue"};
 const PREFIX="gbmb_",T=n=>PREFIX+n; // base partagée avec victorpronos : toutes les tables sont préfixées
 const BUCKET="gbmb_images"; // bucket Storage des images/documents de la flotte
@@ -323,23 +324,37 @@ function motoStats(m){
   for(const x of S.mvts){
     if(x.moto_id!==m.id)continue;const v=num(x.montant);
     if(x.sens==="in"){enc+=v;if(x.categorie==="Versement chauffeur"){vers+=v;if(monthKey(x.date)===mk)versMois+=v}}
-    else if(x.categorie!=="Achat moto")frais+=v;
+    else if(x.categorie!==CAT_INVEST)frais+=v;
   }
-  const prix=num(m.prix),tarif=num(m.tarif_jour),net=enc-frais,amorti=prix>0?net/prix:0;
+  const investi=num(m.prix),tarif=num(m.tarif_jour);
+  const amorti=investi>0?vers/investi:0;      // remboursé par les versements du chauffeur
+  const reste=Math.max(0,investi-vers);
+  const net=vers-frais;                        // bénéfice net (versements − frais), pour info
   const jm=num(S.config.joursMois)||26;
   const attenduMois=num(m.attendu_mois)||0;
   const resteCession=m.type==="cession"?Math.max(0,num(m.montant_cession)-vers):null;
   const parMois=attenduMois>0?attenduMois:tarif*jm;
-  const moisRestants=amorti<1&&parMois>0?Math.ceil((prix-net)/parMois):0;
-  return {enc,vers,frais,net,amorti,versMois,attenduMois,resteCession,moisRestants};
+  const moisRestants=amorti<1&&parMois>0?Math.ceil(reste/parMois):0;
+  return {enc,vers,frais,net,amorti,reste,versMois,attenduMois,resteCession,moisRestants};
 }
 function globalStats(){
-  let cash=0;for(const x of S.mvts)cash+=(x.sens==="in"?1:-1)*num(x.montant);
+  let encaisse=0,invest=0,depenses=0,recupere=0;
   const mk=monthKey(todayStr());let inM=0,outM=0;const parProjet={};
-  for(const x of S.mvts){if(monthKey(x.date)!==mk)continue;const v=num(x.montant);if(x.sens==="in")inM+=v;else outM+=v;const p=x.projet||"Autre";parProjet[p]=(parProjet[p]||0)+(x.sens==="in"?v:-v)}
+  for(const x of S.mvts){
+    const v=num(x.montant),isInvest=(x.sens==="out"&&x.categorie===CAT_INVEST);
+    if(x.sens==="in"){encaisse+=v;if(x.categorie==="Versement chauffeur")recupere+=v}
+    else if(isInvest)invest+=v;
+    else depenses+=v;
+    if(monthKey(x.date)===mk){
+      if(x.sens==="in")inM+=v;else if(!isInvest)outM+=v;
+      if(!isInvest){const p=x.projet||"Autre";parProjet[p]=(parProjet[p]||0)+(x.sens==="in"?v:-v)}
+    }
+  }
+  const treso=encaisse-depenses;
   const enService=S.motos.filter(m=>m.statut==="active").length;
   const valeurMotos=S.motos.filter(m=>m.statut!=="vendue").reduce((a,m)=>a+num(m.prix),0)*num(S.config.valeurResiduelle)/100;
-  return {cash,inM,outM,parProjet,enService,valeurMotos,patrimoine:cash+valeurMotos};
+  const amortInvest=invest>0?Math.min(1,recupere/invest):0;
+  return {encaisse,invest,depenses,recupere,treso,inM,outM,parProjet,enService,valeurMotos,amortInvest,patrimoine:treso+valeurMotos};
 }
 function traceHtml(r){
   let t="Ajouté par "+esc(nomDe(r.created_by));
@@ -373,22 +388,29 @@ function rAccueil(){
   <section class="panel" aria-label="Objectif">
     <div class="muted">Patrimoine actuel</div>
     <div class="big ${g.patrimoine<0?"neg":""}">${F(g.patrimoine)}</div>
-    <div class="muted" style="font-size:.88rem;margin-top:2px">Caisse ${F(g.cash)} + valeur revente motos ${F(g.valeurMotos)}</div>
+    <div class="muted" style="font-size:.88rem;margin-top:2px">Trésorerie ${F(g.treso)} + valeur revente motos ${F(g.valeurMotos)}</div>
     <div class="road" role="img" aria-label="${Math.round(p*100)} % de l'objectif atteint">
       <div class="done" style="width:${p*100}%"></div><span class="rider" style="left:${left}%">🛵</span><span class="flag">🏁</span>
     </div>
     <div class="roadlabels"><span>${Math.round(p*100)} % du chemin</span><span>Objectif ${F(obj)}</span></div>
   </section>
   <div class="grid3">
-    <div class="stat"><span>En caisse</span><b class="${g.cash<0?"neg":""}">${F(g.cash)}</b></div>
-    <div class="stat"><span>Net ce mois</span><b class="${g.inM-g.outM>=0?"pos":"neg"}">${F(g.inM-g.outM)}</b></div>
+    <div class="stat"><span>Encaissé (total)</span><b class="pos">${F(g.encaisse)}</b></div>
+    <div class="stat"><span>Dépenses (total)</span><b class="neg">${F(g.depenses)}</b></div>
     <div class="stat"><span>Motos en service</span><b>${g.enService}</b></div>
   </div>
+  ${g.invest>0?`<h2>Investissement</h2>
+  <div class="panel">
+    <div class="proj-head">Investi <b>${F(g.invest)}</b> · remboursé <b>${F(g.recupere)}</b></div>
+    <div class="bar"><i class="${g.amortInvest>=1?"full":""}" style="width:${g.amortInvest*100}%"></i></div>
+    <div class="kv"><span>Amorti <b>${Math.round(g.amortInvest*100)} %</b></span><span>Reste à rembourser <b>${F(Math.max(0,g.invest-g.recupere))}</b></span></div>
+    <p class="note" style="margin-top:8px">L’achat des motos est compté comme investissement, à part. Il se rembourse au fil des versements du chauffeur.</p>
+  </div>`:""}
   <h2>Nos motos</h2>
   <div class="panel">${motosHtml||'<div class="empty">Aucune moto pour l’instant.<br><button class="btn primary" style="margin-top:10px" data-act="newMoto">Ajouter une moto</button></div>'}</div>
   <h2>Par projet ce mois</h2>
   <div class="panel">${proj||'<div class="empty">Aucun mouvement ce mois-ci.</div>'}</div>
-  <p class="note">Le patrimoine additionne la caisse et la valeur de revente estimée des motos (${num(S.config.valeurResiduelle)} % du prix d’achat).</p>`;
+  <p class="note">Patrimoine = trésorerie d’exploitation (encaissé − dépenses, hors achat de motos) + valeur de revente des motos (${num(S.config.valeurResiduelle)} % du prix). L’investissement dans les motos est suivi séparément ci-dessus.</p>`;
 }
 
 function rMotos(){
@@ -398,7 +420,7 @@ function rMotos(){
       <div class="moto-top"><div><div class="moto-name">${esc(m.nom)}</div><div class="muted" style="font-size:.88rem">${esc(m.chauffeur||"Pas de chauffeur")} · ${m.type==="cession"?"Cession":"Location"} · ${F(m.tarif_jour)}/jour</div></div>
       <span class="badge ${m.statut!=="active"?"warn":""}">${STATUTS[m.statut]||"En service"}</span></div>
       <div class="bar"><i class="${pc>=100?"full":""}" style="width:${pc}%"></i></div>
-      <div class="kv"><span>Remboursée <b>${Math.round(s.amorti*100)} %</b></span><span>Encaissé <b>${F(s.enc)}</b></span><span>Frais <b>${F(s.frais)}</b></span>
+      <div class="kv"><span>Remboursé <b>${Math.round(s.amorti*100)} %</b></span><span>Versé <b>${F(s.vers)}</b></span><span>Reste à rembourser <b>${F(s.reste)}</b></span><span>Frais <b>${F(s.frais)}</b></span>
       ${s.moisRestants>0?`<span>Encore ≈ <b>${s.moisRestants} mois</b></span>`:""}
       ${s.attenduMois>0?`<span>Attendu <b>${F(s.attenduMois)}/mois</b> · versé ce mois <b>${F(s.versMois)}</b></span>`:""}
       ${s.resteCession!==null?`<span>Reste à payer par le chauffeur <b>${F(s.resteCession)}</b></span>`:""}</div>
@@ -417,8 +439,8 @@ function rMotos(){
 
 function rJournal(){
   const list=S.mvts.filter(x=>monthKey(x.date)===journalMois).sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.created_at||"").localeCompare(a.created_at||""));
-  let inM=0,outM=0;const inCat={},outCat={};
-  list.forEach(x=>{const v=num(x.montant);if(x.sens==="in"){inM+=v;inCat[x.categorie]=(inCat[x.categorie]||0)+v}else{outM+=v;outCat[x.categorie]=(outCat[x.categorie]||0)+v}});
+  let inM=0,outM=0;const inCat={},outCat={},investCat={};
+  list.forEach(x=>{const v=num(x.montant);if(x.sens==="in"){inM+=v;inCat[x.categorie]=(inCat[x.categorie]||0)+v}else{outM+=v;if(x.categorie===CAT_INVEST)investCat[x.categorie]=(investCat[x.categorie]||0)+v;else outCat[x.categorie]=(outCat[x.categorie]||0)+v}});
   const catRows=(o,cls)=>Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="mv static"><span>${esc(k)}</span><span class="amt ${cls}">${F(v)}</span></div>`).join("");
   const motoNom=id=>(S.motos.find(m=>m.id===id)||{}).nom;
   let html="",last="";
@@ -434,6 +456,7 @@ function rJournal(){
   <div class="panel">
     <div class="muted" style="margin-bottom:4px">Encaissé</div>${catRows(inCat,"pos")||'<div class="empty" style="padding:8px 0">Aucune entrée ce mois-ci.</div>'}
     <div class="muted" style="margin:12px 0 4px">Dépenses</div>${catRows(outCat,"neg")||'<div class="empty" style="padding:8px 0">Aucune dépense ce mois-ci.</div>'}
+    ${Object.keys(investCat).length?`<div class="muted" style="margin:12px 0 4px">Investissement</div>${catRows(investCat,"neg")}`:""}
   </div>
   <h2 style="margin:18px 0 8px">Détail</h2>
   <div class="panel" style="padding-top:4px">${html||'<div class="empty">Aucun mouvement ce mois-ci. Utilisez « + Mouvement » pour noter une entrée ou une dépense.</div>'}</div>`;
@@ -479,7 +502,7 @@ function rHistorique(){
 /* ---------- projection ---------- */
 function initP(){
   const c=S.config,g=globalStats();
-  P={objectif:num(c.objectif),prixMoto:num(c.prixMoto),tarifJour:num(c.tarifJour),joursMois:num(c.joursMois),fraisMoto:num(c.fraisMoto),impayes:num(c.impayes),apport:num(c.apport),reinvest:num(c.reinvest),valeurResiduelle:num(c.valeurResiduelle),mois:num(c.mois)||24,motos:g.enService,cash:Math.max(0,Math.round(g.cash))};
+  P={objectif:num(c.objectif),prixMoto:num(c.prixMoto),tarifJour:num(c.tarifJour),joursMois:num(c.joursMois),fraisMoto:num(c.fraisMoto),impayes:num(c.impayes),apport:num(c.apport),reinvest:num(c.reinvest),valeurResiduelle:num(c.valeurResiduelle),mois:num(c.mois)||24,motos:g.enService,cash:Math.max(0,Math.round(g.treso))};
 }
 function simulate(p){
   let motos=p.motos,cash=p.cash,retire=0;const rows=[];
