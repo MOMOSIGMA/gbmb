@@ -207,7 +207,7 @@ tr.hit td{background:rgba(245,184,0,.18)}
 <script>
 (function(){
 const DEF_CONFIG={objectif:5000000,prixMoto:550000,tarifJour:4000,joursMois:26,fraisMoto:10000,impayes:10,apport:0,reinvest:100,valeurResiduelle:60,mois:24,projets:["Flotte motos","Autre"]};
-const CAT_ASSOC="Compte associé"; // prêt / avance / remboursement entre un associé et la flotte
+const CAT_ASSOC="Prêt / remboursement (associé)"; // argent prêté/emprunté/remboursé entre un associé et la flotte
 const CAT_IN=["Versement chauffeur","Apport salaire","Autre entrée",CAT_ASSOC];
 const CAT_OUT=["Achat moto","Réparation / entretien","Papiers / assurance","Retrait perso","Autre dépense",CAT_ASSOC];
 const CAT_INVEST="Achat moto"; // traité comme investissement, à part du calcul d'exploitation
@@ -371,7 +371,7 @@ function assocHtml(assoc){
     const nom=esc(S.profiles[id]||"Associé"),pos=b>0;
     return `<div class="mv static"><span>${pos?`La flotte doit à <b>${nom}</b>`:`<b>${nom}</b> doit à la flotte`}</span><span class="amt ${pos?"neg":"pos"}">${F(Math.abs(b))}</span></div>`;
   }).join("");
-  return `<h2>Compte associés</h2><div class="panel">${items}<p class="note" style="margin-top:8px">Un associé qui avance une dépense de sa poche : la flotte lui doit. Un emprunt (catégorie « Compte associé ») : l’associé doit à la flotte. Pour solder, enregistre un mouvement « Compte associé » avancé/pris par la bonne personne.</p></div>`;
+  return `<h2>Compte associés</h2><div class="panel">${items}<p class="note" style="margin-top:8px">Un associé qui paie une dépense de sa poche : la flotte lui doit. Un emprunt (catégorie « Prêt / remboursement (associé) », en Sortie) : l’associé doit à la flotte. Pour solder, enregistre un mouvement « Prêt / remboursement (associé) » au nom de la personne.</p></div>`;
 }
 function traceHtml(r){
   let t="Ajouté par "+esc(nomDe(r.created_by));
@@ -613,7 +613,8 @@ function mvForm(x){
     <label class="f">Catégorie<select id="mCat">${opts(sens==="in"?CAT_IN:CAT_OUT,x.categorie)}</select></label>
     <label class="f">Projet<select id="mProj">${opts(x.projet&&!projets.includes(x.projet)?[...projets,x.projet]:projets,x.projet)}</select></label>
     <label class="f wide">Moto<select id="mMoto"><option value="">Aucune</option>${S.motos.map(m=>`<option value="${m.id}" ${m.id===x.moto_id?"selected":""}>${esc(m.nom)}</option>`).join("")}</select></label>
-    <label class="f wide">Avancé / pris par<select id="mAvance"><option value="">La flotte (caisse)</option>${Object.entries(S.profiles).map(([id,nom])=>`<option value="${id}" ${x.avance_par===id?"selected":""}>${esc(nom)}</option>`).join("")}</select></label>
+    <label class="f wide">Argent de la poche de (associé)<select id="mAvance"><option value="">La flotte (caisse commune)</option>${Object.entries(S.profiles).map(([id,nom])=>`<option value="${id}" ${x.avance_par===id?"selected":""}>${esc(nom)}</option>`).join("")}</select></label>
+    <div class="wide" id="mAssocHint" style="font-size:.9rem;padding:8px 12px;border-radius:10px;background:var(--blue-soft);color:var(--ink)" hidden></div>
     <label class="f wide">Note<input id="mNote" value="${esc(x.note||"")}" placeholder="Facultatif"></label>
     <div class="wide"><label class="f">Justificatif (reçu, facture…)<input id="mJustif" type="file" accept="image/*,application/pdf" multiple></label>${fichiersEditHtml("mouvement",x.id,"justificatif")}</div>
   </div>
@@ -621,6 +622,25 @@ function mvForm(x){
   <div class="row-actions"><button class="btn primary" data-act="saveMv" data-id="${x.id||""}" data-sens="${sens}">${isNew?"Ajouter":"Enregistrer"}</button>
   ${isNew?"":`<button class="btn danger" data-act="delMv" data-id="${x.id}">Supprimer</button>`}
   <button class="btn" data-act="close">Annuler</button></div>`);
+  ["mMontant","mCat","mAvance"].forEach(id=>{const el=$("#"+id);if(el){el.addEventListener("input",majAssocHint);el.addEventListener("change",majAssocHint)}});
+  majAssocHint();
+}
+function majAssocHint(){
+  const el=$("#mAssocHint");if(!el)return;
+  const btn=$("[data-act=saveMv]"),sens=btn?btn.dataset.sens:"in";
+  const who=($("#mAvance")||{}).value,montant=num(($("#mMontant")||{}).value),cat=($("#mCat")||{}).value;
+  if(!who||!montant){el.hidden=true;el.textContent="";return}
+  const nom=S.profiles[who]||"L’associé";
+  let msg;
+  if(cat===CAT_ASSOC){
+    if(sens==="out")msg=`💸 ${nom} prend de l’argent de la flotte → ${nom} devra ${F(montant)} à la flotte.`;
+    else msg=`💰 ${nom} remet de l’argent → réduit sa dette (ou la flotte lui devra ${F(montant)}).`;
+  }else if(sens==="out"){
+    msg=`🫱 ${nom} a payé cette dépense de sa poche → la flotte lui devra ${F(montant)}.`;
+  }else{
+    msg=`💰 ${nom} met de l’argent dans la flotte → la flotte lui devra ${F(montant)}.`;
+  }
+  el.textContent=msg;el.hidden=false;
 }
 function motoForm(m){
   const isNew=!m.id,c=S.config;

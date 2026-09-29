@@ -1,6 +1,6 @@
 // Service worker « Notre flotte » — rend le site installable et utilisable hors-ligne
 // pour l'affichage. Les données passent par Supabase (réseau), jamais mises en cache ici.
-const CACHE = "gbmb-v7";
+const CACHE = "gbmb-v8";
 const CDN = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js";
 const CORE = ["./", "./index.html", "./config.js", "./logo_gm.png", "./manifest.webmanifest"];
 
