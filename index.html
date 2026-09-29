@@ -364,18 +364,23 @@ function globalStats(){
   const amortInvest=invest>0?Math.min(1,recupere/invest):0;
   return {encaisse,invest,depenses,recupere,treso,inM,outM,parProjet,enService,valeurMotos,amortInvest,assoc,patrimoine:treso+valeurMotos};
 }
+function assocSolde(id,exclMvId){
+  let b=0;
+  for(const x of S.mvts){if(x.avance_par!==id||x.id===exclMvId)continue;const v=num(x.montant);b+=(x.categorie===CAT_ASSOC?(x.sens==="in"?v:-v):v)}
+  return b;
+}
 function assocHtml(assoc){
   const rows=Object.entries(assoc||{}).filter(([id,b])=>Math.round(b)!==0);
   const items=rows.length?rows.map(([id,b])=>{
     const nom=esc(S.profiles[id]||"Associé"),pos=b>0;
-    return `<div class="mv static"><span>${pos?`La flotte doit à <b>${nom}</b>`:`<b>${nom}</b> doit à la flotte`}</span><span class="amt ${pos?"neg":"pos"}">${F(Math.abs(b))}</span></div>`;
+    return `<div class="mv static"><span>${pos?`La flotte doit à <b>${nom}</b>`:`<b>${nom}</b> doit à la flotte`}</span><span style="display:flex;gap:10px;align-items:center"><span class="amt ${pos?"neg":"pos"}">${F(Math.abs(b))}</span><button class="btn small" data-act="assocRembourse" data-id="${id}">Rembourser</button></span></div>`;
   }).join(""):'<div class="empty" style="padding:8px 0">Personne ne doit rien pour l’instant.</div>';
   return `<h2>Compte associés</h2><div class="panel">${items}
     <div class="row-actions" style="margin-top:12px">
       <button class="btn small" data-act="assocIn">➕ Un associé met de l’argent</button>
       <button class="btn small" data-act="assocOut">➖ Un associé emprunte</button>
     </div>
-    <p class="note" style="margin-top:8px"><b>Met de l’argent</b> (avance/apport) → la flotte lui devra. <b>Emprunte</b> (prend du cash) → il devra à la flotte. Pour rembourser, refais l’opération inverse.</p>
+    <p class="note" style="margin-top:8px"><b>Met de l’argent</b> → la flotte lui devra. <b>Emprunte</b> → il devra à la flotte. Le bouton <b>Rembourser</b> solde automatiquement le compte (dans le bon sens).</p>
   </div>`;
 }
 function traceHtml(r){
@@ -626,10 +631,12 @@ function mvForm(x){
   <button class="btn" data-act="close">Annuler</button></div>`);
 }
 /* ---------- formulaire dédié : compte associés ---------- */
-function assocForm(sens,x){
+function assocForm(sens,x,isRepay){
   x=x||{};const isNew=!x.id;
   sheetCtx=x.id?{type:"mv",id:x.id}:null;
-  const titre=sens==="out"?"Un associé emprunte à la flotte":"Un associé met de l’argent";
+  const titre=isRepay
+    ?(sens==="out"?"La flotte rembourse un associé":"Un associé rembourse la flotte")
+    :(sens==="out"?"Un associé emprunte à la flotte":"Un associé met de l’argent");
   openSheet(`<h3>${titre}</h3>
   <div class="fields">
     <label class="f wide">Qui ?<select id="aWho">${Object.entries(S.profiles).map(([id,nom])=>`<option value="${id}" ${x.avance_par===id?"selected":""}>${esc(nom)}</option>`).join("")}</select></label>
@@ -646,13 +653,16 @@ function assocForm(sens,x){
 }
 function majAssocHint(){
   const el=$("#aHint");if(!el)return;
-  const btn=$("[data-act=saveAssoc]"),sens=btn?btn.dataset.sens:"out";
+  const btn=$("[data-act=saveAssoc]"),sens=btn?btn.dataset.sens:"out",editId=btn&&btn.dataset.id||null;
   const who=($("#aWho")||{}).value,montant=num(($("#aMontant")||{}).value);
   if(!who||!montant){el.hidden=true;return}
   const nom=S.profiles[who]||"L’associé";
-  el.textContent=sens==="out"
-    ?`💸 ${nom} prend ${F(montant)} de la flotte → ${nom} devra ${F(montant)} à la flotte.`
-    :`💰 ${nom} met ${F(montant)} dans la flotte → la flotte lui devra ${F(montant)}.`;
+  const b=assocSolde(who,editId)+(sens==="in"?montant:-montant);
+  let res;
+  if(Math.round(b)===0)res="c’est soldé, personne ne doit plus rien";
+  else if(b>0)res=`la flotte devra ${F(b)} à ${nom}`;
+  else res=`${nom} devra ${F(-b)} à la flotte`;
+  el.textContent=`➡️ Après : ${res}.`;
   el.hidden=false;
 }
 function motoForm(m){
@@ -689,6 +699,7 @@ const A={
   editMv:d=>{const x=S.mvts.find(m=>m.id===d.id);if(x){x.categorie===CAT_ASSOC?assocForm(x.sens,x):mvForm(x)}},
   assocIn:()=>assocForm("in"),
   assocOut:()=>assocForm("out"),
+  assocRembourse:d=>{const b=assocSolde(d.id);if(Math.round(b)===0)return;assocForm(b>0?"out":"in",{avance_par:d.id,montant:Math.round(Math.abs(b))},true)},
   saveAssoc:async(d,btn)=>{
     const who=$("#aWho").value,montant=num($("#aMontant").value);
     if(!who){toast("Choisis qui.");return}
