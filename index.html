@@ -207,9 +207,9 @@ tr.hit td{background:rgba(245,184,0,.18)}
 <script>
 (function(){
 const DEF_CONFIG={objectif:5000000,prixMoto:550000,tarifJour:4000,joursMois:26,fraisMoto:10000,impayes:10,apport:0,reinvest:100,valeurResiduelle:60,mois:24,projets:["Flotte motos","Autre"]};
-const CAT_ASSOC="Prêt / remboursement (associé)"; // argent prêté/emprunté/remboursé entre un associé et la flotte
-const CAT_IN=["Versement chauffeur","Apport salaire","Autre entrée",CAT_ASSOC];
-const CAT_OUT=["Achat moto","Réparation / entretien","Papiers / assurance","Retrait perso","Autre dépense",CAT_ASSOC];
+const CAT_ASSOC="Prêt / remboursement (associé)"; // posé par les boutons dédiés, pas dans le menu normal
+const CAT_IN=["Versement chauffeur","Apport salaire","Autre entrée"];
+const CAT_OUT=["Achat moto","Réparation / entretien","Papiers / assurance","Retrait perso","Autre dépense"];
 const CAT_INVEST="Achat moto"; // traité comme investissement, à part du calcul d'exploitation
 const STATUTS={active:"En service",panne:"En panne",arretee:"Arrêtée",vendue:"Vendue"};
 const PREFIX="gbmb_",T=n=>PREFIX+n; // base partagée avec victorpronos : toutes les tables sont préfixées
@@ -366,12 +366,17 @@ function globalStats(){
 }
 function assocHtml(assoc){
   const rows=Object.entries(assoc||{}).filter(([id,b])=>Math.round(b)!==0);
-  if(!rows.length)return "";
-  const items=rows.map(([id,b])=>{
+  const items=rows.length?rows.map(([id,b])=>{
     const nom=esc(S.profiles[id]||"Associé"),pos=b>0;
     return `<div class="mv static"><span>${pos?`La flotte doit à <b>${nom}</b>`:`<b>${nom}</b> doit à la flotte`}</span><span class="amt ${pos?"neg":"pos"}">${F(Math.abs(b))}</span></div>`;
-  }).join("");
-  return `<h2>Compte associés</h2><div class="panel">${items}<p class="note" style="margin-top:8px">Un associé qui paie une dépense de sa poche : la flotte lui doit. Un emprunt (catégorie « Prêt / remboursement (associé) », en Sortie) : l’associé doit à la flotte. Pour solder, enregistre un mouvement « Prêt / remboursement (associé) » au nom de la personne.</p></div>`;
+  }).join(""):'<div class="empty" style="padding:8px 0">Personne ne doit rien pour l’instant.</div>';
+  return `<h2>Compte associés</h2><div class="panel">${items}
+    <div class="row-actions" style="margin-top:12px">
+      <button class="btn small" data-act="assocIn">➕ Un associé met de l’argent</button>
+      <button class="btn small" data-act="assocOut">➖ Un associé emprunte</button>
+    </div>
+    <p class="note" style="margin-top:8px"><b>Met de l’argent</b> (avance/apport) → la flotte lui devra. <b>Emprunte</b> (prend du cash) → il devra à la flotte. Pour rembourser, refais l’opération inverse.</p>
+  </div>`;
 }
 function traceHtml(r){
   let t="Ajouté par "+esc(nomDe(r.created_by));
@@ -464,9 +469,8 @@ function rJournal(){
   let html="",last="";
   for(const x of list){
     if(x.date!==last){html+=`<div class="daylabel">${esc(dayLabel(x.date))}</div>`;last=x.date}
-    const sub=[x.projet,motoNom(x.moto_id),x.avance_par?"par "+(S.profiles[x.avance_par]||"associé"):null,x.note].filter(Boolean).map(esc).join(" · ");
-    const clip=fichiersDe("mouvement",x.id,"justificatif").length?" 📎":"";
-    html+=`<button class="mv" data-act="editMv" data-id="${x.id}"><span>${esc(x.categorie)}${clip}<small>${sub}</small><small>${traceHtml(x)}</small></span><span class="amt ${x.sens==="in"?"pos":"neg"}">${x.sens==="in"?"+":"−"}${F(x.montant)}</span></button>`;
+    const sub=[motoNom(x.moto_id),x.avance_par?(S.profiles[x.avance_par]||"associé"):null,x.note].filter(Boolean).map(esc).join(" · ");
+    html+=`<button class="mv" data-act="editMv" data-id="${x.id}"><span>${esc(x.categorie)}${sub?`<small>${sub}</small>`:""}</span><span class="amt ${x.sens==="in"?"pos":"neg"}">${x.sens==="in"?"+":"−"}${F(x.montant)}</span></button>`;
   }
   main.innerHTML=`<div class="monthnav"><button class="btn small" data-act="mois" data-d="-1" aria-label="Mois précédent">‹</button><strong>${esc(monthLabel(journalMois))}</strong><button class="btn small" data-act="mois" data-d="1" aria-label="Mois suivant">›</button></div>
   <div class="grid3" style="margin-top:0"><div class="stat"><span>Entrées</span><b class="pos">${F(inM)}</b></div><div class="stat"><span>Sorties</span><b class="neg">${F(outM)}</b></div><div class="stat"><span>Net</span><b class="${inM-outM>=0?"pos":"neg"}">${F(inM-outM)}</b></div></div>
@@ -613,8 +617,6 @@ function mvForm(x){
     <label class="f">Catégorie<select id="mCat">${opts(sens==="in"?CAT_IN:CAT_OUT,x.categorie)}</select></label>
     <label class="f">Projet<select id="mProj">${opts(x.projet&&!projets.includes(x.projet)?[...projets,x.projet]:projets,x.projet)}</select></label>
     <label class="f wide">Moto<select id="mMoto"><option value="">Aucune</option>${S.motos.map(m=>`<option value="${m.id}" ${m.id===x.moto_id?"selected":""}>${esc(m.nom)}</option>`).join("")}</select></label>
-    <label class="f wide">Argent de la poche de (associé)<select id="mAvance"><option value="">La flotte (caisse commune)</option>${Object.entries(S.profiles).map(([id,nom])=>`<option value="${id}" ${x.avance_par===id?"selected":""}>${esc(nom)}</option>`).join("")}</select></label>
-    <div class="wide" id="mAssocHint" style="font-size:.9rem;padding:8px 12px;border-radius:10px;background:var(--blue-soft);color:var(--ink)" hidden></div>
     <label class="f wide">Note<input id="mNote" value="${esc(x.note||"")}" placeholder="Facultatif"></label>
     <div class="wide"><label class="f">Justificatif (reçu, facture…)<input id="mJustif" type="file" accept="image/*,application/pdf" multiple></label>${fichiersEditHtml("mouvement",x.id,"justificatif")}</div>
   </div>
@@ -622,25 +624,36 @@ function mvForm(x){
   <div class="row-actions"><button class="btn primary" data-act="saveMv" data-id="${x.id||""}" data-sens="${sens}">${isNew?"Ajouter":"Enregistrer"}</button>
   ${isNew?"":`<button class="btn danger" data-act="delMv" data-id="${x.id}">Supprimer</button>`}
   <button class="btn" data-act="close">Annuler</button></div>`);
-  ["mMontant","mCat","mAvance"].forEach(id=>{const el=$("#"+id);if(el){el.addEventListener("input",majAssocHint);el.addEventListener("change",majAssocHint)}});
+}
+/* ---------- formulaire dédié : compte associés ---------- */
+function assocForm(sens,x){
+  x=x||{};const isNew=!x.id;
+  sheetCtx=x.id?{type:"mv",id:x.id}:null;
+  const titre=sens==="out"?"Un associé emprunte à la flotte":"Un associé met de l’argent";
+  openSheet(`<h3>${titre}</h3>
+  <div class="fields">
+    <label class="f wide">Qui ?<select id="aWho">${Object.entries(S.profiles).map(([id,nom])=>`<option value="${id}" ${x.avance_par===id?"selected":""}>${esc(nom)}</option>`).join("")}</select></label>
+    <label class="f">Montant (F)<input id="aMontant" inputmode="numeric" value="${esc(x.montant||"")}"></label>
+    <label class="f">Date<input id="aDate" type="date" value="${esc(x.date||todayStr())}"></label>
+    <label class="f wide">Note<input id="aNote" value="${esc(x.note||"")}" placeholder="Facultatif (ex. pourquoi)"></label>
+    <div class="wide" id="aHint" style="font-size:.92rem;padding:9px 12px;border-radius:10px;background:var(--blue-soft);color:var(--ink)" hidden></div>
+  </div>
+  <div class="row-actions"><button class="btn primary" data-act="saveAssoc" data-id="${x.id||""}" data-sens="${sens}">${isNew?"Enregistrer":"Modifier"}</button>
+  ${isNew?"":`<button class="btn danger" data-act="delMv" data-id="${x.id}">Supprimer</button>`}
+  <button class="btn" data-act="close">Annuler</button></div>`);
+  ["aWho","aMontant"].forEach(id=>{const el=$("#"+id);if(el){el.addEventListener("input",majAssocHint);el.addEventListener("change",majAssocHint)}});
   majAssocHint();
 }
 function majAssocHint(){
-  const el=$("#mAssocHint");if(!el)return;
-  const btn=$("[data-act=saveMv]"),sens=btn?btn.dataset.sens:"in";
-  const who=($("#mAvance")||{}).value,montant=num(($("#mMontant")||{}).value),cat=($("#mCat")||{}).value;
-  if(!who||!montant){el.hidden=true;el.textContent="";return}
+  const el=$("#aHint");if(!el)return;
+  const btn=$("[data-act=saveAssoc]"),sens=btn?btn.dataset.sens:"out";
+  const who=($("#aWho")||{}).value,montant=num(($("#aMontant")||{}).value);
+  if(!who||!montant){el.hidden=true;return}
   const nom=S.profiles[who]||"L’associé";
-  let msg;
-  if(cat===CAT_ASSOC){
-    if(sens==="out")msg=`💸 ${nom} prend de l’argent de la flotte → ${nom} devra ${F(montant)} à la flotte.`;
-    else msg=`💰 ${nom} remet de l’argent → réduit sa dette (ou la flotte lui devra ${F(montant)}).`;
-  }else if(sens==="out"){
-    msg=`🫱 ${nom} a payé cette dépense de sa poche → la flotte lui devra ${F(montant)}.`;
-  }else{
-    msg=`💰 ${nom} met de l’argent dans la flotte → la flotte lui devra ${F(montant)}.`;
-  }
-  el.textContent=msg;el.hidden=false;
+  el.textContent=sens==="out"
+    ?`💸 ${nom} prend ${F(montant)} de la flotte → ${nom} devra ${F(montant)} à la flotte.`
+    :`💰 ${nom} met ${F(montant)} dans la flotte → la flotte lui devra ${F(montant)}.`;
+  el.hidden=false;
 }
 function motoForm(m){
   const isNew=!m.id,c=S.config;
@@ -666,14 +679,25 @@ function motoForm(m){
   ${isNew?"":`<button class="btn danger" data-act="delMoto" data-id="${m.id}">Supprimer</button>`}
   <button class="btn" data-act="close">Annuler</button></div>`);
 }
-function collectMv(){const g=id=>$("#"+id);return{montant:num(g("mMontant").value),date:g("mDate").value||todayStr(),categorie:g("mCat").value,projet:g("mProj").value,moto_id:g("mMoto").value||null,note:g("mNote").value.trim()||null,avance_par:g("mAvance").value||null}}
+function collectMv(){const g=id=>$("#"+id);return{montant:num(g("mMontant").value),date:g("mDate").value||todayStr(),categorie:g("mCat").value,projet:g("mProj").value,moto_id:g("mMoto").value||null,note:g("mNote").value.trim()||null}}
 
 /* ---------- actions ---------- */
 const firstProjet=()=>(S.config.projets||[])[0]||"Flotte motos";
 const A={
   newMv:()=>mvForm({projet:firstProjet()}),
   mvMoto:d=>mvForm({moto_id:d.id,projet:firstProjet()}),
-  editMv:d=>{const x=S.mvts.find(m=>m.id===d.id);if(x)mvForm(x)},
+  editMv:d=>{const x=S.mvts.find(m=>m.id===d.id);if(x){x.categorie===CAT_ASSOC?assocForm(x.sens,x):mvForm(x)}},
+  assocIn:()=>assocForm("in"),
+  assocOut:()=>assocForm("out"),
+  saveAssoc:async(d,btn)=>{
+    const who=$("#aWho").value,montant=num($("#aMontant").value);
+    if(!who){toast("Choisis qui.");return}
+    if(!(montant>0)){toast("Indique un montant.");return}
+    const row={sens:d.sens,montant,date:$("#aDate").value||todayStr(),categorie:CAT_ASSOC,projet:firstProjet(),moto_id:null,note:$("#aNote").value.trim()||null,avance_par:who};
+    btn.disabled=true;
+    const ok=d.id?await write("mouvements","update",row,d.id):await write("mouvements","insert",row);
+    btn.disabled=false;if(ok){closeSheet();toast("Enregistré")}
+  },
   sens:d=>{const cur=collectMv(),id=$("[data-act=saveMv]").dataset.id,old=S.mvts.find(m=>m.id===id)||{};mvForm({...old,...cur,id:id||undefined,sens:d.v,categorie:undefined})},
   saveMv:async(d,btn)=>{
     const x=collectMv();x.sens=d.sens;if(!(x.montant>0)){toast("Indique un montant.");return}
