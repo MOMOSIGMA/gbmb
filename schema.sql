@@ -37,6 +37,7 @@ create table if not exists public.gbmb_mouvements (
   projet    text,
   moto_id   uuid references public.gbmb_motos(id) on delete set null,
   note      text,
+  avance_par uuid,   -- associé qui a avancé/pris l'argent (null = caisse de la flotte)
   created_at timestamptz, created_by uuid,
   updated_at timestamptz, updated_by uuid
 );
