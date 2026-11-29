@@ -211,6 +211,15 @@ const CAT_ASSOC="Prêt / remboursement (associé)"; // posé par les boutons dé
 const CAT_IN=["Versement chauffeur","Apport salaire","Autre entrée"];
 const CAT_OUT=["Achat moto","Réparation / entretien","Papiers / assurance","Retrait perso","Autre dépense"];
 const CAT_INVEST="Achat moto"; // traité comme investissement, à part du calcul d'exploitation
+const CAT_ASSOC_ANCIEN="Compte associé"; // ancien nom de CAT_ASSOC : les anciens mouvements le portent encore
+const CAT_APPORT="Apport salaire"; // argent mis par les associés : entre en caisse mais n'est pas un gain de la moto
+const isAssocCat=c=>c===CAT_ASSOC||c===CAT_ASSOC_ANCIEN;
+// Effet d'un mouvement sur le compte associés : >0 la flotte doit à l'associé, <0 l'associé doit à la flotte
+function effetAssoc(x){
+  const v=num(x.montant);
+  if(isAssocCat(x.categorie))return x.sens==="in"?v:-v; // met de l'argent / emprunte / rembourse
+  return x.sens==="out"?v:-v; // a payé une dépense de sa poche (+) / a gardé une recette pour lui (−)
+}
 const STATUTS={active:"En service",panne:"En panne",arretee:"Arrêtée",vendue:"Vendue"};
 const PREFIX="gbmb_",T=n=>PREFIX+n; // base partagée avec victorpronos : toutes les tables sont préfixées
 const BUCKET="gbmb_images"; // bucket Storage des images/documents de la flotte
@@ -325,7 +334,7 @@ function motoStats(m){
   for(const x of S.mvts){
     if(x.moto_id!==m.id)continue;const v=num(x.montant);
     if(x.sens==="in"){enc+=v;if(x.categorie==="Versement chauffeur"){vers+=v;if(monthKey(x.date)===mk)versMois+=v}}
-    else if(x.categorie!==CAT_INVEST&&x.categorie!==CAT_ASSOC)frais+=v;
+    else if(x.categorie!==CAT_INVEST&&!isAssocCat(x.categorie))frais+=v;
   }
   const investi=num(m.prix),tarif=num(m.tarif_jour);
   const amorti=investi>0?vers/investi:0;      // remboursé par les versements du chauffeur
@@ -339,17 +348,20 @@ function motoStats(m){
   return {enc,vers,frais,net,amorti,reste,versMois,attenduMois,resteCession,moisRestants};
 }
 function globalStats(){
-  let encaisse=0,invest=0,depenses=0,recupere=0;
+  let encaisse=0,invest=0,depenses=0,recupere=0,apports=0,caisse=0;
   const mk=monthKey(todayStr());let inM=0,outM=0;const parProjet={};
   const assoc={}; // solde par associé : >0 la flotte lui doit, <0 il doit à la flotte
   for(const x of S.mvts){
-    const v=num(x.montant),isInvest=(x.sens==="out"&&x.categorie===CAT_INVEST),isAssoc=(x.categorie===CAT_ASSOC);
+    const v=num(x.montant),isInvest=(x.sens==="out"&&x.categorie===CAT_INVEST),isAssoc=isAssocCat(x.categorie);
+    // Argent en caisse : tout ce qui passe réellement par le compte de la flotte.
+    // Une dépense payée de sa poche ou une recette gardée par un associé (avance_par sur un mouvement normal)
+    // ne passe pas par le compte : elle ne compte que dans le compte associés.
+    // L'achat des motos est payé par les associés eux-mêmes : il ne sort pas de la caisse.
+    if((isAssoc||!x.avance_par)&&!isInvest)caisse+=x.sens==="in"?v:-v;
     // Compte associés
-    if(x.avance_par){
-      if(isAssoc)assoc[x.avance_par]=(assoc[x.avance_par]||0)+(x.sens==="in"?v:-v);
-      else assoc[x.avance_par]=(assoc[x.avance_par]||0)+v; // a avancé une dépense (ou mis de l'argent)
-    }
+    if(x.avance_par)assoc[x.avance_par]=(assoc[x.avance_par]||0)+effetAssoc(x);
     if(isAssoc)continue; // règlement entre associé et flotte : hors exploitation
+    if(x.sens==="in"&&x.categorie===CAT_APPORT){apports+=v;continue} // argent des associés, pas un gain
     if(x.sens==="in"){encaisse+=v;if(x.categorie==="Versement chauffeur")recupere+=v}
     else if(isInvest)invest+=v;
     else depenses+=v;
@@ -362,11 +374,12 @@ function globalStats(){
   const enService=S.motos.filter(m=>m.statut==="active").length;
   const valeurMotos=S.motos.filter(m=>m.statut!=="vendue").reduce((a,m)=>a+num(m.prix),0)*num(S.config.valeurResiduelle)/100;
   const amortInvest=invest>0?Math.min(1,recupere/invest):0;
-  return {encaisse,invest,depenses,recupere,treso,inM,outM,parProjet,enService,valeurMotos,amortInvest,assoc,patrimoine:treso+valeurMotos};
+  const dettesAssoc=Object.values(assoc).reduce((a,b)=>a+Math.max(0,b),0);
+  return {encaisse,invest,depenses,recupere,treso,apports,caisse,dettesAssoc,inM,outM,parProjet,enService,valeurMotos,amortInvest,assoc};
 }
 function assocSolde(id,exclMvId){
   let b=0;
-  for(const x of S.mvts){if(x.avance_par!==id||x.id===exclMvId)continue;const v=num(x.montant);b+=(x.categorie===CAT_ASSOC?(x.sens==="in"?v:-v):v)}
+  for(const x of S.mvts){if(x.avance_par!==id||(exclMvId&&x.id===exclMvId))continue;b+=effetAssoc(x)}
   return b;
 }
 function assocHtml(assoc){
@@ -377,10 +390,10 @@ function assocHtml(assoc){
   }).join(""):'<div class="empty" style="padding:8px 0">Personne ne doit rien pour l’instant.</div>';
   return `<h2>Compte associés</h2><div class="panel">${items}
     <div class="row-actions" style="margin-top:12px">
-      <button class="btn small" data-act="assocIn">➕ Un associé met de l’argent</button>
+      <button class="btn small" data-act="assocIn">➕ Un associé verse sur le compte</button>
       <button class="btn small" data-act="assocOut">➖ Un associé emprunte</button>
     </div>
-    <p class="note" style="margin-top:8px"><b>Met de l’argent</b> → la flotte lui devra. <b>Emprunte</b> → il devra à la flotte. Le bouton <b>Rembourser</b> solde automatiquement le compte (dans le bon sens).</p>
+    <p class="note" style="margin-top:8px"><b>Verse sur le compte</b> → seulement si l’argent arrive vraiment sur le compte ; la flotte lui devra. Une dépense payée de sa poche se note comme une dépense normale avec « Qui a payé ? ». <b>Emprunte</b> → il devra à la flotte. Le bouton <b>Rembourser</b> solde automatiquement le compte (dans le bon sens).</p>
   </div>`;
 }
 function traceHtml(r){
@@ -408,23 +421,31 @@ function render(){
 
 function rAccueil(){
   const g=globalStats(),obj=num(S.config.objectif)||1;
-  const p=Math.max(0,Math.min(1,g.patrimoine/obj)),left=Math.min(Math.max(p*100,5),88);
+  const p=Math.max(0,Math.min(1,g.caisse/obj)),left=Math.min(Math.max(p*100,5),88);
   const motosHtml=S.motos.filter(m=>m.statut!=="vendue").map(m=>{const s=motoStats(m);return `<div class="mv static"><span>${esc(m.nom)}<small>${s.amorti>=1?"Remboursée":"Remboursée à "+Math.round(s.amorti*100)+" %"}</small></span><span class="amt ${s.net>=0?"pos":"neg"}">${F(s.net)}</span></div>`}).join("");
   const proj=Object.entries(g.parProjet).map(([k,v])=>`<div class="mv static"><span>${esc(k)}</span><span class="amt ${v>=0?"pos":"neg"}">${v>=0?"+":""}${F(v)}</span></div>`).join("");
   main.innerHTML=`
-  <section class="panel" aria-label="Objectif">
-    <div class="muted">Patrimoine actuel</div>
-    <div class="big ${g.patrimoine<0?"neg":""}">${F(g.patrimoine)}</div>
-    <div class="muted" style="font-size:.88rem;margin-top:2px">Trésorerie ${F(g.treso)} + valeur revente motos ${F(g.valeurMotos)}</div>
+  <section class="panel" aria-label="Argent en caisse">
+    <div class="muted">Argent en caisse</div>
+    <div class="big ${g.caisse<0?"neg":""}">${F(g.caisse)}</div>
+    <div class="muted" style="font-size:.88rem;margin-top:2px">Ce qui devrait être sur le compte : recettes − dépenses − remboursements des dettes aux associés. L’achat des motos n’est pas compté.</div>
+  </section>
+  <div class="grid3">
+    <div class="stat"><span>Ce que les motos ont rapporté</span><b class="${g.treso>=0?"pos":"neg"}">${F(g.treso)}</b></div>
+    <div class="stat"><span>La flotte doit encore aux associés</span><b class="${g.dettesAssoc>0?"neg":""}">${F(g.dettesAssoc)}</b></div>
+    <div class="stat"><span>Motos en service</span><b>${g.enService}</b></div>
+  </div>
+  <section class="panel" aria-label="Objectif" style="margin-top:14px">
+    <div class="muted">Vers l’objectif · argent en caisse</div>
     <div class="road" role="img" aria-label="${Math.round(p*100)} % de l'objectif atteint">
       <div class="done" style="width:${p*100}%"></div><span class="rider" style="left:${left}%">🛵</span><span class="flag">🏁</span>
     </div>
     <div class="roadlabels"><span>${Math.round(p*100)} % du chemin</span><span>Objectif ${F(obj)}</span></div>
   </section>
   <div class="grid3">
-    <div class="stat"><span>Encaissé (total)</span><b class="pos">${F(g.encaisse)}</b></div>
-    <div class="stat"><span>Dépenses (total)</span><b class="neg">${F(g.depenses)}</b></div>
-    <div class="stat"><span>Motos en service</span><b>${g.enService}</b></div>
+    <div class="stat"><span>Recettes (total)</span><b class="pos">${F(g.encaisse)}</b></div>
+    <div class="stat"><span>Frais (total)</span><b class="neg">${F(g.depenses)}</b></div>
+    <div class="stat"><span>Apports des associés</span><b>${F(g.apports)}</b></div>
   </div>
   ${g.invest>0?`<h2>Investissement</h2>
   <div class="panel">
@@ -438,7 +459,9 @@ function rAccueil(){
   <div class="panel">${motosHtml||'<div class="empty">Aucune moto pour l’instant.<br><button class="btn primary" style="margin-top:10px" data-act="newMoto">Ajouter une moto</button></div>'}</div>
   <h2>Par projet ce mois</h2>
   <div class="panel">${proj||'<div class="empty">Aucun mouvement ce mois-ci.</div>'}</div>
-  <p class="note">Patrimoine = trésorerie d’exploitation (encaissé − dépenses, hors achat de motos) + valeur de revente des motos (${num(S.config.valeurResiduelle)} % du prix). L’investissement dans les motos est suivi séparément ci-dessus.</p>`;
+  <p class="note"><b>Argent en caisse</b> = recettes − dépenses payées par la caisse − remboursements aux associés + argent prêté par les associés. L’achat des motos (payé par les associés) n’y est pas. Une dépense payée de sa poche par un associé n’y figure pas : elle est dans le compte associés.<br>
+  <b>Ce que les motos ont rapporté</b> = recettes − frais, sans l’achat des motos, sans l’argent mis ou remboursé par les associés, sans « Apport salaire».<br>
+  L’objectif suit l’argent en caisse.</p>`;
 }
 
 function rMotos(){
@@ -530,7 +553,7 @@ function rHistorique(){
 /* ---------- projection ---------- */
 function initP(){
   const c=S.config,g=globalStats();
-  P={objectif:num(c.objectif),prixMoto:num(c.prixMoto),tarifJour:num(c.tarifJour),joursMois:num(c.joursMois),fraisMoto:num(c.fraisMoto),impayes:num(c.impayes),apport:num(c.apport),reinvest:num(c.reinvest),valeurResiduelle:num(c.valeurResiduelle),mois:num(c.mois)||24,motos:g.enService,cash:Math.max(0,Math.round(g.treso))};
+  P={objectif:num(c.objectif),prixMoto:num(c.prixMoto),tarifJour:num(c.tarifJour),joursMois:num(c.joursMois),fraisMoto:num(c.fraisMoto),impayes:num(c.impayes),apport:num(c.apport),reinvest:num(c.reinvest),valeurResiduelle:num(c.valeurResiduelle),mois:num(c.mois)||24,motos:g.enService,cash:Math.max(0,Math.round(g.caisse))};
 }
 function simulate(p){
   let motos=p.motos,cash=p.cash,retire=0;const rows=[];
@@ -622,6 +645,8 @@ function mvForm(x){
     <label class="f">Catégorie<select id="mCat">${opts(sens==="in"?CAT_IN:CAT_OUT,x.categorie)}</select></label>
     <label class="f">Projet<select id="mProj">${opts(x.projet&&!projets.includes(x.projet)?[...projets,x.projet]:projets,x.projet)}</select></label>
     <label class="f wide">Moto<select id="mMoto"><option value="">Aucune</option>${S.motos.map(m=>`<option value="${m.id}" ${m.id===x.moto_id?"selected":""}>${esc(m.nom)}</option>`).join("")}</select></label>
+    <label class="f wide">${sens==="out"?"Qui a payé ?":"Où est allé l’argent ?"}<select id="mWho"><option value="">${sens==="out"?"Le compte de la flotte":"Sur le compte de la flotte"}</option>${Object.entries(S.profiles).map(([id,nom])=>`<option value="${id}" ${x.avance_par===id?"selected":""}>${sens==="out"?esc(nom)+" (de sa poche)":"Gardé par "+esc(nom)}</option>`).join("")}</select></label>
+    <p class="note wide" style="margin:0">${sens==="out"?"Payé de sa poche ? Choisis la personne ici : la flotte lui devra ce montant. N’utilise pas « Un associé verse sur le compte » pour ça.":"Un associé a gardé l’argent au lieu de le mettre sur le compte ? Choisis-le : il devra ce montant à la flotte."}</p>
     <label class="f wide">Note<input id="mNote" value="${esc(x.note||"")}" placeholder="Facultatif"></label>
     <div class="wide"><label class="f">Justificatif (reçu, facture…)<input id="mJustif" type="file" accept="image/*,application/pdf" multiple></label>${fichiersEditHtml("mouvement",x.id,"justificatif")}</div>
   </div>
@@ -636,7 +661,7 @@ function assocForm(sens,x,isRepay){
   sheetCtx=x.id?{type:"mv",id:x.id}:null;
   const titre=isRepay
     ?(sens==="out"?"La flotte rembourse un associé":"Un associé rembourse la flotte")
-    :(sens==="out"?"Un associé emprunte à la flotte":"Un associé met de l’argent");
+    :(sens==="out"?"Un associé emprunte à la flotte":"Un associé verse de l’argent sur le compte");
   openSheet(`<h3>${titre}</h3>
   <div class="fields">
     <label class="f wide">Qui ?<select id="aWho">${Object.entries(S.profiles).map(([id,nom])=>`<option value="${id}" ${x.avance_par===id?"selected":""}>${esc(nom)}</option>`).join("")}</select></label>
@@ -689,14 +714,14 @@ function motoForm(m){
   ${isNew?"":`<button class="btn danger" data-act="delMoto" data-id="${m.id}">Supprimer</button>`}
   <button class="btn" data-act="close">Annuler</button></div>`);
 }
-function collectMv(){const g=id=>$("#"+id);return{montant:num(g("mMontant").value),date:g("mDate").value||todayStr(),categorie:g("mCat").value,projet:g("mProj").value,moto_id:g("mMoto").value||null,note:g("mNote").value.trim()||null}}
+function collectMv(){const g=id=>$("#"+id);return{montant:num(g("mMontant").value),date:g("mDate").value||todayStr(),categorie:g("mCat").value,projet:g("mProj").value,moto_id:g("mMoto").value||null,note:g("mNote").value.trim()||null,avance_par:g("mWho").value||null}}
 
 /* ---------- actions ---------- */
 const firstProjet=()=>(S.config.projets||[])[0]||"Flotte motos";
 const A={
   newMv:()=>mvForm({projet:firstProjet()}),
   mvMoto:d=>mvForm({moto_id:d.id,projet:firstProjet()}),
-  editMv:d=>{const x=S.mvts.find(m=>m.id===d.id);if(x){x.categorie===CAT_ASSOC?assocForm(x.sens,x):mvForm(x)}},
+  editMv:d=>{const x=S.mvts.find(m=>m.id===d.id);if(x){isAssocCat(x.categorie)?assocForm(x.sens,x):mvForm(x)}},
   assocIn:()=>assocForm("in"),
   assocOut:()=>assocForm("out"),
   assocRembourse:d=>{const b=assocSolde(d.id);if(Math.round(b)===0)return;assocForm(b>0?"out":"in",{avance_par:d.id,montant:Math.round(Math.abs(b))},true)},
